@@ -1,0 +1,120 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Every third-party version, once: a package.json references these with "catalog:".
+catalog:
+  # Toolchain
+  typescript: 5.9.3
+  turbo: 2.10.7
+  tsup: 8.5.1
+  eslint: 10.8.0
+  typescript-eslint: 8.65.0
+  eslint-config-prettier: 10.1.8
+  prettier: 3.9.6
+  globals: 17.8.0
+  vitest: 4.1.10
+  '@types/node': 26.1.2
+
+  # Shared runtime
+  zod: 4.4.3
+  yjs: 13.6.31
+  fractional-indexing: 4.0.0
+  # The sync and awareness protocols under Hocuspocus, a peer of both its packages.
+  y-protocols: 1.0.7
+
+  # Realtime. Server and provider move together: a version apart is a silent disconnect loop, not
+  # an error.
+  '@hocuspocus/server': 4.6.0
+  '@hocuspocus/provider': 4.6.0
+  # Signs the realtime service's token. The API verifies with @nestjs/jwt, which wraps this library.
+  jsonwebtoken: 9.0.3
+  '@types/jsonwebtoken': 9.0.10
+
+  # API
+  '@nestjs/common': 11.1.28
+  '@nestjs/core': 11.1.28
+  '@nestjs/config': 4.0.4
+  '@nestjs/jwt': 11.0.2
+  '@nestjs/platform-express': 11.1.28
+  # Declared by apps/api itself, which imports from it: pnpm resolves only what a manifest asks for.
+  express: 5.2.1
+  '@nestjs/swagger': 11.4.6
+  '@nestjs/terminus': 11.1.1
+  '@nestjs/cli': 11.0.24
+  '@nestjs/schematics': 11.0.9
+  '@nestjs/testing': 11.1.28
+  nestjs-zod: 5.5.0
+  nestjs-pino: 4.6.1
+  reflect-metadata: 0.2.2
+  rxjs: 7.8.2
+  jest: 30.4.2
+  ts-jest: 29.4.12
+  '@types/jest': 30.0.0
+  '@types/express': 5.0.5
+
+  # Persistence and infrastructure
+  drizzle-orm: 0.45.2
+  drizzle-kit: 0.31.10
+  postgres: 3.4.9
+  ioredis: 5.11.1
+  '@node-rs/argon2': 2.0.2
+  cookie-parser: 1.4.7
+  '@types/cookie-parser': 1.4.10
+  supertest: 7.2.2
+  '@types/supertest': 7.2.1
+  pino: 10.3.1
+  pino-http: 11.0.0
+  pino-pretty: 13.1.3
+  # SMTP, for notification email.
+  nodemailer: 10.5.0
+  '@types/nodemailer': 8.0.2
+  # libvips, prebuilt for each platform: the alpine image needs no build toolchain.
+  sharp: 0.35.3
+
+  # Web
+  react: 19.2.8
+  react-dom: 19.2.8
+  '@types/react': 19.2.17
+  '@types/react-dom': 19.2.3
+  vite: 8.1.5
+  '@vitejs/plugin-react': 6.0.4
+  tailwindcss: 4.3.3
+  '@tailwindcss/vite': 4.3.3
+  class-variance-authority: 0.7.1
+  # In the catalog so two copies of one Radix primitive never end up in a bundle.
+  '@radix-ui/react-alert-dialog': 1.1.15
+  i18next: 26.3.6
+  react-i18next: 17.0.11
+  zustand: 5.0.14
+  '@tanstack/react-query': 5.101.4
+  react-router: 8.3.0
+  # Imported only through a dynamic import, so the icons land in a chunk of their own.
+  lucide-react: 0.552.0
+
+  # Canvas and rich text
+  '@tiptap/core': 3.29.2
+  '@tiptap/react': 3.29.2
+  '@tiptap/starter-kit': 3.29.2
+  '@tiptap/extension-collaboration': 3.29.2
+  # StarterKit depends on both, but pnpm resolves only what a manifest asks for.
+  '@tiptap/extension-list': 3.29.2
+  '@tiptap/extensions': 3.29.2
+  # @user and #board in notes and comments.
+  '@tiptap/extension-mention': 3.29.2
+  '@tiptap/suggestion': 3.29.2
+  # ProseMirror as one package, so every TipTap extension resolves the same copy: two copies of
+  # prosemirror-model in a bundle fail at runtime.
+  '@tiptap/pm': 3.29.2
+  y-prosemirror: 1.3.7
+  # The Yjs binding under TipTap's Collaboration extension, declared because the web app imports
+  # its sync plugin key.
+  '@tiptap/y-tiptap': 3.0.8
+  perfect-freehand: 1.2.3
+
+# pnpm 10 runs install scripts only for the packages listed here.
+onlyBuiltDependencies:
+  - '@swc/core'
+  - esbuild
+  - lefthook
+  - unrs-resolver

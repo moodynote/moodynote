@@ -1,0 +1,202 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  # Runs the three browsers on any branch, from the Actions tab.
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Format check
+        run: pnpm format:check
+
+      # Turbo builds a package before the apps that typecheck against its declarations.
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      # tsc emits only JavaScript: the .sql migrations reach dist through the nest-cli assets.
+      - name: Verify migration assets are in the build output
+        run: |
+          test -f apps/api/dist/database/migrations/meta/_journal.json \
+            || { echo "::error::Migration assets missing from apps/api/dist - check the 'assets' entry in apps/api/nest-cli.json"; exit 1; }
+          test -n "$(find apps/api/dist/database/migrations -name '*.sql' -print -quit)" \
+            || { echo "::error::No .sql migrations in apps/api/dist"; exit 1; }
+
+      - name: Verify migrations are up to date
+        run: |
+          pnpm db:generate
+          if ! git diff --quiet --exit-code apps/api/src/database/migrations; then
+            echo "::error::Drizzle schema changed without a generated migration. Run 'pnpm db:generate' and commit the result."
+            git diff --stat apps/api/src/database/migrations
+            exit 1
+          fi
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Postgres, Redis and the object store
+        run: docker compose -f infra/docker-compose.dev.yml up -d --wait
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The suites migrate their own database.
+      - name: Integration tests
+        run: |
+          (set -a; . infra/test.env; set +a; pnpm test:integration)
+
+      - if: failure()
+        name: What the stores said
+        run: |
+          docker compose -f infra/docker-compose.dev.yml ps
+          docker compose -f infra/docker-compose.dev.yml logs --tail 100
+
+  e2e:
+    name: End-to-end tests (${{ matrix.browser }})
+    # Playwright 1.57 cannot install its browsers on ubuntu-26.04, which ubuntu-latest now is.
+    runs-on: ubuntu-24.04
+    # Longer than the suite's own globalTimeout, so Playwright ends a long run and leaves a report.
+    timeout-minutes: 35
+    # Chromium on every push. The three browsers on main, on a pull request to main, and by hand.
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: >-
+          ${{ fromJSON((github.ref == 'refs/heads/main' || github.base_ref == 'main' ||
+          github.event_name == 'workflow_dispatch') && '["chromium","firefox","webkit"]' ||
+          '["chromium"]') }}
+
+    env:
+      # vite preview proxies /api and /realtime to these, so the browser stays same-origin.
+      VITE_API_URL: http://localhost:3000
+      VITE_REALTIME_URL: http://localhost:3001
+      E2E_BROWSERS: ${{ matrix.browser }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Postgres, Redis and the object store
+        run: docker compose -f infra/docker-compose.dev.yml up -d --wait
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      # The API draws a PDF's first page with pdftoppm.
+      - name: Install poppler
+        run: command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils)
+
+      # The worker converts uploaded videos with ffmpeg.
+      - name: Install ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
+
+      # Started here, not by Playwright: an API that fails to boot fails this step, not every test.
+      - name: Start the API
+        run: |
+          node --env-file=infra/dev.env apps/api/dist/main.js > api.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/health > /dev/null; then
+              echo "API is up after ${attempt}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::API did not become healthy"; cat api.log; exit 1
+
+      - name: Start the realtime service
+        run: |
+          node --env-file=infra/dev.env apps/realtime/dist/main.js > realtime.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3001/health > /dev/null; then
+              echo "Realtime is up after ${attempt}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Realtime service did not become healthy"; cat realtime.log; exit 1
+
+      - name: Start the worker
+        run: |
+          node --env-file=infra/dev.env apps/worker/dist/main.js > worker.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3002/health > /dev/null; then
+              echo "Worker is up after ${attempt}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Worker did not become healthy"; cat worker.log; exit 1
+
+      - name: Install the browser
+        run: pnpm --filter @moodynote/web exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: End-to-end tests
+        run: pnpm test:e2e
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: apps/web/playwright-report
+          retention-days: 7
+
+      - if: failure()
+        run: |
+          cat api.log
+          cat realtime.log
+          cat worker.log
+
+      - if: failure()
+        name: What the stores said
+        run: |
+          docker compose -f infra/docker-compose.dev.yml ps
+          docker compose -f infra/docker-compose.dev.yml logs --tail 100

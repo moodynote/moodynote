@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "verbatimModuleSyntax": true,
+    "lib": ["ES2023"],
+    "types": [],
+    // No rootDir: it would drop tsup.config.ts from the program, and from ESLint's typed rules.
+    "tsBuildInfoFile": ".tsbuildinfo"
+  },
+  "include": ["src", "tsup.config.ts"]
+}

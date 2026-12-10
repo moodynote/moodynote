@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" translate="no">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- A translated page rewrites the notes people wrote and the text nodes React holds. -->
+    <meta name="google" content="notranslate" />
+    <title>Moodynote</title>
+    <!-- Once the app runs it draws the SVG again in the page's palette and theme. -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Not inline: the Content-Security-Policy is script-src 'self', which drops an inline script. -->
+    <script src="/theme-boot.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "hand_color" text;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_hand_color_check" CHECK ("users"."hand_color" is null or "users"."hand_color" in ('red', 'orange', 'gold', 'olive', 'green', 'teal', 'cyan', 'blue', 'purple', 'magenta', 'pink', 'brown'));

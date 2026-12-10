@@ -1,0 +1,1 @@
+ALTER TABLE "boards" ADD COLUMN "icon_color" text;

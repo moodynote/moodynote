@@ -1,0 +1,1 @@
+ALTER TABLE "instance_settings" ADD COLUMN "history_settings" jsonb DEFAULT '{"restMinutes":5,"busyMinutes":30,"keepAllHours":24,"keepDailyDays":30}'::jsonb NOT NULL;

@@ -1,0 +1,65 @@
+# The three stores for work from source: Postgres, Redis and the object store, and nothing of
+# Moodynote itself. The apps run beside them with Node, and CI starts its stores from this file.
+# docs/DEVELOPMENT.md has the commands.
+#
+#   docker compose -f infra/docker-compose.dev.yml up -d --wait
+#
+# Not for an instance people use: the passwords are written here. Each store answers on this
+# machine only. Where a port is taken, change it here and in infra/dev.env and infra/test.env.
+
+name: moodynote-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: moodynote
+      POSTGRES_PASSWORD: moodynote
+      POSTGRES_DB: moodynote
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # A second database for the integration tests, which empty theirs between tests.
+      - ./docker/dev-test-database.sql:/docker-entrypoint-initdb.d/test-database.sql:ro
+    healthcheck:
+      # Over TCP: while the volume is first filled Postgres answers on its socket alone and then
+      # restarts, so a check on the socket would say ready too early.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U moodynote -d moodynote']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # SiLo, a maintained fork of MinIO: the same variables and health checks.
+  storage:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    command: ['server', '/data']
+    environment:
+      MINIO_ROOT_USER: moodynote
+      MINIO_ROOT_PASSWORD: moodynote
+    ports:
+      - '127.0.0.1:9000:9000'
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres-data:
+  redis-data:
+  storage-data:

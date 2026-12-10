@@ -1,0 +1,146 @@
+# Moodynote for a host that brings its own infrastructure.
+#
+# Route one hostname from your proxy to the API, which serves the pages and passes /realtime on:
+#
+#   moodynote.example.com  ->  127.0.0.1:${APP_PORT:-8080}
+#
+# The object storage is not published and needs no route: every file travels through the API.
+#
+# To use your own Postgres, Redis or S3 store, delete its service here and point the matching
+# variables at yours. Nothing else changes.
+
+name: moodynote
+
+x-app-env: &app-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: ${DATABASE_URL:-postgres://moodynote:${POSTGRES_PASSWORD:?required}@postgres:5432/moodynote}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+  JWT_SECRET: ${JWT_SECRET:?required}
+  S3_ENDPOINT: ${S3_ENDPOINT:-http://storage:9000}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-moodynote}
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:?required}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?required}
+
+x-depends-on-data: &depends-on-data
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+  api:
+    image: ghcr.io/moodynote/api:${MOODYNOTE_VERSION:-latest}
+    environment:
+      <<: *app-env
+      PUBLIC_URL: ${PUBLIC_URL:?required}
+      MOODYNOTE_SECRET_KEY: ${MOODYNOTE_SECRET_KEY:?required}
+      AUTO_MIGRATE_ENABLED: ${AUTO_MIGRATE_ENABLED:-true}
+      # The visitor's address: X-Forwarded-For from the one proxy in front, or the header your edge
+      # writes it into when you name one (CF-Connecting-IP behind Cloudflare). See .env.example.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+    # The one way in: your proxy forwards the hostname here. Bound to this machine only by default;
+    # set APP_BIND=0.0.0.0 when the proxy runs elsewhere.
+    ports:
+      - '${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:3000'
+    depends_on: *depends-on-data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('node:http').get('http://127.0.0.1:3000/api/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    restart: unless-stopped
+
+  realtime:
+    image: ghcr.io/moodynote/realtime:${MOODYNOTE_VERSION:-latest}
+    environment: *app-env
+    depends_on: *depends-on-data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('node:http').get('http://127.0.0.1:3001/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  worker:
+    image: ghcr.io/moodynote/worker:${MOODYNOTE_VERSION:-latest}
+    environment: *app-env
+    depends_on: *depends-on-data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('node:http').get('http://127.0.0.1:3002/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: moodynote
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: moodynote
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U moodynote -d moodynote']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+
+  # SiLo, a maintained fork of MinIO: the same data, variables and health checks. Pinned by digest.
+  storage:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    command: ['server', '/data']
+    # No published port: nothing outside this network reaches the storage.
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?required}
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 15s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  storage-data:

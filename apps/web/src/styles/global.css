@@ -1,0 +1,206 @@
+@import '@moodynote/ui/tokens.css';
+
+/* Tailwind v4 takes its source files from here, not from a config file. */
+@source '../../src/**/*.{ts,tsx}';
+@source '../../../../packages/ui/src/**/*.{ts,tsx}';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.page-section + .page-section,
+.setting-group + .setting-group {
+  background-image: radial-gradient(circle, var(--color-border-strong) 1.1px, transparent 1.6px);
+  background-position: 0 0;
+  background-repeat: repeat-x;
+  background-size: 12px 4px;
+}
+
+.page-section + .page-section {
+  margin-top: 2.75rem;
+  padding-top: 2.75rem;
+}
+
+.setting-group + .setting-group {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+}
+
+/* Browser overscroll and pinch gestures would fight the canvas's own pan and zoom. */
+.canvas-surface {
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+}
+
+/* ProseMirror owns this markup, so it is styled here rather than with utility classes. */
+.note-prose .ProseMirror {
+  font-size: var(--text-body);
+  line-height: 1.55;
+  outline: none;
+  user-select: text;
+  /* ProseMirror injects these rules only once an editor exists, and closed notes need them too. */
+  font-feature-settings: 'liga' 0;
+  font-variant-ligatures: none;
+  overflow-wrap: break-word;
+  position: relative;
+  white-space: break-spaces;
+}
+
+.note-prose .ProseMirror pre {
+  white-space: pre-wrap;
+}
+
+.note-prose .ProseMirror > * + * {
+  margin-top: 0.5em;
+}
+
+.note-prose .ProseMirror ul,
+.note-prose .ProseMirror ol {
+  padding-left: 1.15em;
+}
+
+.note-prose .ProseMirror ul {
+  list-style: disc;
+}
+
+.note-prose .ProseMirror ol {
+  list-style: decimal;
+}
+
+.note-prose .ProseMirror h1,
+.note-prose .ProseMirror h2,
+.note-prose .ProseMirror h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.note-prose .ProseMirror h1 {
+  font-size: 1.25rem;
+}
+
+.note-prose .ProseMirror h2 {
+  font-size: 1.1rem;
+}
+
+.note-prose .ProseMirror code {
+  background: color-mix(in oklab, var(--color-foreground) 8%, transparent);
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+  padding: 0.1em 0.3em;
+}
+
+.note-prose .ProseMirror blockquote {
+  border-left: 2px solid color-mix(in oklab, var(--color-foreground) 20%, transparent);
+  padding-left: 0.75em;
+}
+
+.comment-prose .ProseMirror {
+  min-height: 3.75rem;
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.note-prose .ProseMirror p.is-editor-empty:first-child,
+.comment-prose .ProseMirror p.is-editor-empty:first-child {
+  position: relative;
+}
+
+/* Out of the flow, so the placeholder never sets the width of a card sized by its content. */
+.note-prose .ProseMirror p.is-editor-empty:first-child::before,
+.comment-prose .ProseMirror p.is-editor-empty:first-child::before {
+  color: var(--color-foreground-muted);
+  content: attr(data-placeholder);
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  text-overflow: ellipsis;
+  top: 0;
+  white-space: nowrap;
+}
+
+.paper-grain::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  content: '';
+  inset: 0;
+  mix-blend-mode: multiply;
+  opacity: 0.07;
+  pointer-events: none;
+  position: absolute;
+}
+
+/* Multiplying into near-black shows nothing, so the dark theme screens instead. */
+:root[data-theme='dark'] .paper-grain::after {
+  mix-blend-mode: screen;
+  opacity: 0.05;
+}
+
+/* On transform, so they compose with the hover lift, which is on translate. */
+@keyframes comment-badge-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes comment-badge-hop {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(-6px);
+  }
+  75% {
+    transform: translateY(-2px);
+  }
+}
+
+.comment-badge-in {
+  animation: comment-badge-in 320ms ease-out backwards;
+}
+
+.comment-badge-hop {
+  animation: comment-badge-hop 560ms ease-in-out;
+}
+
+/* --tilt is set on each card. */
+@keyframes card-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) rotate(calc(var(--tilt) * 2 + 1.5deg)) scale(1.03);
+  }
+}
+
+.card-settle {
+  transform: rotate(var(--tilt));
+  animation: card-settle 560ms var(--ease-arrive) backwards;
+}

@@ -1,0 +1,41 @@
+# LF in the repository and in the working tree. eol=lf also holds where core.autocrlf=true would
+# check text out as CRLF: Docker copies the working tree, and a CRLF script fails in the image with
+# "exec format error".
+* text=auto eol=lf
+
+# Windows scripts require CRLF.
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+*.sh         text eol=lf
+Dockerfile   text eol=lf
+*.Dockerfile text eol=lf
+
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.avif binary
+*.ico  binary
+*.svgz binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.otf   binary
+*.eot   binary
+*.mp4 binary
+*.webm binary
+*.mov  binary
+*.pdf binary
+*.zip binary
+*.gz  binary
+*.node binary
+
+# Generated: collapsed in diffs and left out of the language statistics.
+pnpm-lock.yaml linguist-generated=true -diff
+*.snap         linguist-generated=true
+
+apps/api/src/database/migrations/**.sql linguist-generated=true
+
+docs/** linguist-documentation

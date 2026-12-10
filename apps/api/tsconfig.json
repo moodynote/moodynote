@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // CommonJS output: NestJS injection reads the parameter types emitDecoratorMetadata writes.
+    // NodeNext emits it without a "type" field, and still reads the packages' exports maps.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "lib": ["ES2023"],
+    "types": ["node", "jest"],
+    // No rootDir or outDir: tsconfig.build.json emits, and this one also covers test.
+    "tsBuildInfoFile": ".tsbuildinfo",
+    // NestJS providers are assigned by the injector, which the compiler cannot see.
+    "strictPropertyInitialization": false
+  },
+  "include": ["src", "test"]
+}

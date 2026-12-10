@@ -1,0 +1,2 @@
+DROP INDEX "board_elements_linked_board_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "board_elements_linked_board_unique" ON "board_elements" USING btree ("linked_board_id") WHERE "board_elements"."linked_board_id" is not null and "board_elements"."deleted_at" is null;

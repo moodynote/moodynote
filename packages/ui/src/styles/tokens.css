@@ -1,0 +1,441 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-canvas: #f4f4f3;
+  --color-canvas-dot: #d3d3d1;
+  --color-surface: #ffffff;
+  --color-surface-muted: #ededec;
+  --color-border: #e1e1df;
+  --color-border-strong: #bcbcb9;
+  --color-foreground: #18181a;
+  --color-foreground-muted: #65656b;
+  --color-accent: #0e6a62;
+  --color-accent-foreground: #ffffff;
+  --color-danger: #c23a2b;
+  --color-scrim: rgb(var(--shadow-tint) / 0.3);
+  --color-bar: #eeeeed;
+  --color-ring: rgb(var(--shadow-tint) / 0.08);
+  --color-field: var(--color-surface-muted);
+
+  --color-ink: #18181a;
+  --color-ink-foreground: #f4f4f3;
+
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  --shadow-resting:
+    0 1px 2px rgb(var(--shadow-tint) / 0.07), 0 3px 8px -3px rgb(var(--shadow-tint) / 0.1);
+  --shadow-raised:
+    0 6px 14px -4px rgb(var(--shadow-tint) / 0.16), 0 2px 4px -2px rgb(var(--shadow-tint) / 0.07);
+  --shadow-floating:
+    0 0 0 1px var(--color-ring), 0 18px 40px -16px rgb(var(--shadow-tint) / 0.3),
+    0 3px 8px -3px rgb(var(--shadow-tint) / 0.1);
+  --shadow-well: inset 0 0 0 1px var(--color-ring);
+  --shadow-well-danger: inset 0 0 0 1.5px var(--color-danger);
+  --shadow-selected:
+    0 0 0 7px color-mix(in oklab, var(--color-accent) 14%, transparent),
+    0 6px 14px -4px rgb(var(--shadow-tint) / 0.16), 0 2px 4px -2px rgb(var(--shadow-tint) / 0.07);
+
+  /* A group's radius is its items' radius plus its padding, so the curves stay concentric. */
+  --radius-tile: 0.375rem;
+  --radius-item: 0.375rem;
+  --radius-tool: 0.4375rem;
+  --radius-group: 0.625rem;
+  --radius-control: 0.75rem;
+  --radius-panel: 0.75rem;
+  --radius-card: 1rem;
+  --radius-surface: 1.5rem;
+
+  --text-body: 0.9375rem;
+
+  --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-leave: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring-soft: cubic-bezier(0.34, 1.25, 0.64, 1);
+
+  --animate-menu-in: menu-in 170ms var(--ease-arrive) both;
+  --animate-menu-out: menu-out 120ms var(--ease-leave) both;
+  --animate-scrim-in: scrim-in 200ms var(--ease-arrive) both;
+  --animate-scrim-out: scrim-out 150ms var(--ease-leave) both;
+  --animate-dialog-in: dialog-in 220ms var(--ease-arrive) both;
+  --animate-dialog-out: dialog-out 150ms var(--ease-leave) both;
+  --animate-panel-in: panel-in 260ms var(--ease-arrive) both;
+  --animate-panel-out: panel-out 170ms var(--ease-leave) both;
+  --animate-toolbar-in: toolbar-in 170ms var(--ease-arrive) both;
+  --animate-toolbar-out: toolbar-out 110ms var(--ease-leave) both;
+  --animate-row-in: row-in 260ms var(--ease-spring-soft) both;
+  --animate-ring-in: ring-in 140ms var(--ease-arrive);
+}
+
+:root {
+  --shadow-tint: 20 20 26;
+  --paper-mix: 100%;
+  --ink-scale: 1;
+  --ink-lift: 0;
+  --ink-ceiling: 0.89;
+
+  --z-raised: 10;
+  --z-overlay: 20;
+  --z-chrome: 30;
+  --z-popover: 35;
+  --z-scrim: 40;
+  --z-modal: 50;
+
+  --duration-reveal: 500ms;
+  --row-stagger: 40ms;
+  --row-lead: 80ms;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--menu-shift, -4px)) scale(0.97);
+  }
+}
+
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes scrim-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes toolbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes toolbar-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes ring-in {
+  from {
+    outline-color: transparent;
+    outline-offset: 6px;
+  }
+}
+
+/* Animations keep a near-zero duration so animationend still fires. A near-zero transition on *
+   would still run on every property of every element, so transitions go to zero. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+  }
+}
+
+/* The boot script in index.html resolves a system theme to this attribute before first paint. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-canvas: #131315;
+  --color-canvas-dot: #2a2a2e;
+  --color-surface: #1b1b1e;
+  --color-surface-muted: #242428;
+  --color-border: #2e2e33;
+  --color-border-strong: #45454c;
+  --color-foreground: #ededef;
+  --color-foreground-muted: #96969e;
+  --color-accent: #4fb3a7;
+  --color-accent-foreground: #0b1f1d;
+  --color-danger: #f0786a;
+  --color-bar: #17171a;
+  --color-ink: #dcdce0;
+  --color-ink-foreground: #18181a;
+  --color-scrim: rgb(0 0 0 / 0.5);
+  --color-ring: rgb(255 255 255 / 0.08);
+
+  --shadow-resting: 0 0 0 1px rgb(255 255 255 / 0.04), 0 2px 6px -2px rgb(0 0 0 / 0.5);
+  --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.05), 0 8px 18px -6px rgb(0 0 0 / 0.6);
+  --shadow-floating: 0 0 0 1px var(--color-ring), 0 20px 44px -16px rgb(0 0 0 / 0.85);
+  --shadow-selected:
+    0 0 0 7px color-mix(in oklab, var(--color-accent) 18%, transparent),
+    0 8px 18px -6px rgb(0 0 0 / 0.6);
+
+  --paper-mix: 30%;
+  --ink-scale: 0.65;
+  --ink-lift: 0.31;
+  --ink-ceiling: 1;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-palette='graphite'] {
+  --shadow-tint: 20 20 26;
+  --color-canvas: #f4f4f3;
+  --color-canvas-dot: #d3d3d1;
+  --color-surface: #ffffff;
+  --color-surface-muted: #ededec;
+  --color-border: #e1e1df;
+  --color-border-strong: #bcbcb9;
+  --color-foreground: #18181a;
+  --color-foreground-muted: #65656b;
+  --color-accent: #0e6a62;
+  --color-accent-foreground: #ffffff;
+  --color-danger: #c23a2b;
+  --color-bar: #eeeeed;
+  --color-ink: #18181a;
+  --color-ink-foreground: #f4f4f3;
+}
+
+:root[data-theme='dark'][data-palette='graphite'],
+:root[data-theme='dark'] [data-palette='graphite'] {
+  --color-canvas: #131315;
+  --color-canvas-dot: #2a2a2e;
+  --color-surface: #1b1b1e;
+  --color-surface-muted: #242428;
+  --color-border: #2e2e33;
+  --color-border-strong: #45454c;
+  --color-foreground: #ededef;
+  --color-foreground-muted: #96969e;
+  --color-accent: #4fb3a7;
+  --color-accent-foreground: #0b1f1d;
+  --color-danger: #f0786a;
+  --color-bar: #17171a;
+  --color-ink: #dcdce0;
+  --color-ink-foreground: #18181a;
+}
+
+[data-palette='paper'] {
+  --shadow-tint: 45 40 32;
+  --color-canvas: #f6f5f2;
+  --color-canvas-dot: #d8d5ce;
+  --color-surface: #ffffff;
+  --color-surface-muted: #efeeea;
+  --color-border: #e3e1dc;
+  --color-border-strong: #c3bfb6;
+  --color-foreground: #1a1917;
+  --color-foreground-muted: #67635b;
+  --color-accent: #14645c;
+  --color-accent-foreground: #ffffff;
+  --color-danger: #b03a26;
+  --color-bar: #f0efeb;
+  --color-ink: #1a1917;
+  --color-ink-foreground: #f6f5f2;
+}
+
+:root[data-theme='dark'][data-palette='paper'],
+:root[data-theme='dark'] [data-palette='paper'] {
+  --color-canvas: #161514;
+  --color-canvas-dot: #2f2d2a;
+  --color-surface: #1f1e1c;
+  --color-surface-muted: #282624;
+  --color-border: #33312d;
+  --color-border-strong: #4a4741;
+  --color-foreground: #efede8;
+  --color-foreground-muted: #9b978e;
+  --color-accent: #5bb3a8;
+  --color-accent-foreground: #0f201e;
+  --color-danger: #ec7a66;
+  --color-bar: #1b1a18;
+  --color-ink: #d9d5cc;
+  --color-ink-foreground: #1a1917;
+}
+
+[data-palette='slate'] {
+  --shadow-tint: 20 32 52;
+  --color-canvas: #f2f4f6;
+  --color-canvas-dot: #cfd5dc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #e9edf1;
+  --color-border: #dde2e8;
+  --color-border-strong: #b4bdc8;
+  --color-foreground: #141a22;
+  --color-foreground-muted: #5c6775;
+  --color-accent: #2a5bd7;
+  --color-accent-foreground: #ffffff;
+  --color-danger: #c8372d;
+  --color-bar: #eceff3;
+  --color-ink: #141a22;
+  --color-ink-foreground: #f2f4f6;
+}
+
+:root[data-theme='dark'][data-palette='slate'],
+:root[data-theme='dark'] [data-palette='slate'] {
+  --color-canvas: #0f1318;
+  --color-canvas-dot: #252c35;
+  --color-surface: #171c23;
+  --color-surface-muted: #1f252e;
+  --color-border: #29303a;
+  --color-border-strong: #3e4753;
+  --color-foreground: #e8ecf1;
+  --color-foreground-muted: #8d98a6;
+  --color-accent: #7ea4ff;
+  --color-accent-foreground: #0d1530;
+  --color-danger: #f07a6e;
+  --color-bar: #13171d;
+  --color-ink: #d5dce6;
+  --color-ink-foreground: #141a22;
+}
+
+[data-palette='sage'] {
+  --shadow-tint: 30 45 32;
+  --color-canvas: #f2f4f1;
+  --color-canvas-dot: #d0d6cf;
+  --color-surface: #fcfdfb;
+  --color-surface-muted: #e9ede8;
+  --color-border: #dbe1da;
+  --color-border-strong: #b5beb3;
+  --color-foreground: #171c18;
+  --color-foreground-muted: #5f6a60;
+  --color-accent: #3d6e4c;
+  --color-accent-foreground: #ffffff;
+  --color-danger: #b8402e;
+  --color-bar: #ecf0eb;
+  --color-ink: #171c18;
+  --color-ink-foreground: #f2f4f1;
+}
+
+:root[data-theme='dark'][data-palette='sage'],
+:root[data-theme='dark'] [data-palette='sage'] {
+  --color-canvas: #121613;
+  --color-canvas-dot: #28302a;
+  --color-surface: #1a1f1b;
+  --color-surface-muted: #222823;
+  --color-border: #2c332d;
+  --color-border-strong: #424c44;
+  --color-foreground: #e9eee9;
+  --color-foreground-muted: #93a095;
+  --color-accent: #7fbf94;
+  --color-accent-foreground: #0f1f15;
+  --color-danger: #ec7a68;
+  --color-bar: #161a17;
+  --color-ink: #d6ded7;
+  --color-ink-foreground: #171c18;
+}
+
+[data-palette='plum'] {
+  --shadow-tint: 35 25 45;
+  --color-canvas: #f5f4f5;
+  --color-canvas-dot: #d6d3d7;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eeedef;
+  --color-border: #e3e1e4;
+  --color-border-strong: #bfbbc2;
+  --color-foreground: #1b1820;
+  --color-foreground-muted: #67626e;
+  --color-accent: #6a3fb5;
+  --color-accent-foreground: #ffffff;
+  --color-danger: #c23a3a;
+  --color-bar: #efeef0;
+  --color-ink: #1b1820;
+  --color-ink-foreground: #f5f4f5;
+}
+
+:root[data-theme='dark'][data-palette='plum'],
+:root[data-theme='dark'] [data-palette='plum'] {
+  --color-canvas: #141217;
+  --color-canvas-dot: #2c2830;
+  --color-surface: #1c1a20;
+  --color-surface-muted: #252229;
+  --color-border: #2f2b34;
+  --color-border-strong: #48434e;
+  --color-foreground: #eeecf1;
+  --color-foreground-muted: #9c96a4;
+  --color-accent: #b39cff;
+  --color-accent-foreground: #1d1236;
+  --color-danger: #f07a76;
+  --color-bar: #18161b;
+  --color-ink: #ddd9e3;
+  --color-ink-foreground: #1b1820;
+}
+
+[data-palette='contrast'] {
+  --shadow-tint: 0 0 0;
+  --color-canvas: #f0f0f0;
+  --color-canvas-dot: #a8a8a8;
+  --color-surface: #ffffff;
+  --color-surface-muted: #e6e6e6;
+  --color-border: #767676;
+  --color-border-strong: #3d3d3d;
+  --color-foreground: #000000;
+  --color-foreground-muted: #333333;
+  --color-accent: #00564e;
+  --color-accent-foreground: #ffffff;
+  --color-danger: #a3000b;
+  --color-bar: #ffffff;
+  --color-ink: #000000;
+  --color-ink-foreground: #ffffff;
+  --color-ring: rgb(0 0 0 / 0.55);
+  --shadow-resting: 0 0 0 1px var(--color-ring), 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-raised: 0 0 0 1px var(--color-ring), 0 6px 14px -4px rgb(0 0 0 / 0.18);
+}
+
+:root[data-theme='dark'][data-palette='contrast'],
+:root[data-theme='dark'] [data-palette='contrast'] {
+  --color-canvas: #000000;
+  --color-canvas-dot: #4a4a4a;
+  --color-surface: #0f0f0f;
+  --color-surface-muted: #1f1f1f;
+  --color-border: #8a8a8a;
+  --color-border-strong: #c4c4c4;
+  --color-foreground: #ffffff;
+  --color-foreground-muted: #d6d6d6;
+  --color-accent: #4de3cf;
+  --color-accent-foreground: #000000;
+  --color-danger: #ff6e6e;
+  --color-bar: #000000;
+  --color-ink: #ffffff;
+  --color-ink-foreground: #000000;
+  --color-ring: rgb(255 255 255 / 0.55);
+  --shadow-resting: 0 0 0 1px var(--color-ring), 0 2px 6px -2px rgb(0 0 0 / 0.5);
+  --shadow-raised: 0 0 0 1px var(--color-ring), 0 8px 18px -6px rgb(0 0 0 / 0.6);
+}

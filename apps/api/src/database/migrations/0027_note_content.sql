@@ -1,0 +1,1 @@
+ALTER TABLE "board_elements" ADD COLUMN "content" jsonb;

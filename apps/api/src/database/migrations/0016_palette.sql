@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "palette" text;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_palette_check" CHECK ("users"."palette" is null or "users"."palette" in ('graphite', 'paper', 'slate', 'sage', 'plum', 'contrast'));
