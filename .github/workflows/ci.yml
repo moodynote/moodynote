@@ -5,7 +5,6 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
-  # Runs the three browsers on any branch, from the Actions tab.
   workflow_dispatch:
 
 concurrency:
@@ -36,7 +35,6 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
-      # Turbo builds a package before the apps that typecheck against its declarations.
       - name: Lint
         run: pnpm lint
 
@@ -49,7 +47,6 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # tsc emits only JavaScript: the .sql migrations reach dist through the nest-cli assets.
       - name: Verify migration assets are in the build output
         run: |
           test -f apps/api/dist/database/migrations/meta/_journal.json \
@@ -85,7 +82,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # The suites migrate their own database.
       - name: Integration tests
         run: |
           (set -a; . infra/test.env; set +a; pnpm test:integration)
@@ -98,11 +94,8 @@ jobs:
 
   e2e:
     name: End-to-end tests (${{ matrix.browser }})
-    # Playwright 1.57 cannot install its browsers on ubuntu-26.04, which ubuntu-latest now is.
     runs-on: ubuntu-24.04
-    # Longer than the suite's own globalTimeout, so Playwright ends a long run and leaves a report.
     timeout-minutes: 35
-    # Chromium on every push. The three browsers on main, on a pull request to main, and by hand.
     strategy:
       fail-fast: false
       matrix:
@@ -112,7 +105,6 @@ jobs:
           '["chromium"]') }}
 
     env:
-      # vite preview proxies /api and /realtime to these, so the browser stays same-origin.
       VITE_API_URL: http://localhost:3000
       VITE_REALTIME_URL: http://localhost:3001
       E2E_BROWSERS: ${{ matrix.browser }}
@@ -134,15 +126,12 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # The API draws a PDF's first page with pdftoppm.
       - name: Install poppler
         run: command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils)
 
-      # The worker converts uploaded videos with ffmpeg.
       - name: Install ffmpeg
         run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
 
-      # Started here, not by Playwright: an API that fails to boot fails this step, not every test.
       - name: Start the API
         run: |
           node --env-file=infra/dev.env apps/api/dist/main.js > api.log 2>&1 &
