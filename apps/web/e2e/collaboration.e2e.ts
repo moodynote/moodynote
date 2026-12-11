@@ -17,6 +17,7 @@ import {
 
 const SHARED = 'Seen from both sides';
 const DISCUSSED = 'Talked about';
+const OPENED_ELSEWHERE = 'Open on the other screen';
 
 const setViewerRole = (page: Page, role: 'commenter' | 'viewer'): Promise<string | null> =>
   page.evaluate(
@@ -249,6 +250,59 @@ test.describe('two browsers on one board', () => {
     await noteWith(page, SHARED).click();
     await page.keyboard.press('Delete');
     await expect(noteWith(page, SHARED)).toHaveCount(0);
+    await waitUntilSaved(page);
+  });
+
+  test('Delete leaves a chosen card that another browser has since opened', async ({
+    browser,
+    page,
+  }) => {
+    await openCanvas(page);
+    const surface = await page.locator('.canvas-surface').boundingBox();
+    if (surface === null) throw new Error('the canvas surface is not laid out');
+
+    await page.getByRole('button', { name: 'Add note' }).hover();
+    await page.mouse.down();
+    await page.mouse.move(surface.x + surface.width * 0.4, surface.y + surface.height * 0.4, {
+      steps: 10,
+    });
+    await page.mouse.up();
+    await expect(page.locator('[contenteditable="true"]')).toBeFocused();
+    await typeInNote(page, OPENED_ELSEWHERE);
+    await page.keyboard.press('Escape');
+    await waitUntilSaved(page);
+
+    const mine = noteWith(page, OPENED_ELSEWHERE);
+    const other = await launchSecondPerson(browser);
+    const theirs = await other.newPage();
+    try {
+      await signIn(theirs, { wipe: false });
+      await openCanvas(theirs);
+      await expect(noteWith(theirs, OPENED_ELSEWHERE)).toBeVisible();
+
+      // Chosen before the other browser opens it: nothing on this screen changes but the hold.
+      // Let go of first, because a click on a card already chosen opens it for typing.
+      await page.keyboard.press('Escape');
+      await mine.click({ position: { x: 30, y: 30 } });
+      await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
+      await noteWith(theirs, OPENED_ELSEWHERE).dblclick({ position: { x: 30, y: 30 } });
+      await expect(theirs.locator('[contenteditable="true"]')).toBeFocused();
+      await expect(mine).toHaveAttribute('data-held', 'true');
+
+      await page.keyboard.press('Delete');
+
+      // The way back takes longer than a removal would take to show on either screen.
+      await theirs.keyboard.press('Escape');
+      await expect(mine).toHaveAttribute('data-held', 'false');
+      await expect(noteWith(theirs, OPENED_ELSEWHERE)).toHaveCount(1);
+    } finally {
+      await other.browser()?.close();
+    }
+
+    await page.keyboard.press('Escape');
+    await mine.click({ position: { x: 30, y: 30 } });
+    await page.keyboard.press('Delete');
+    await expect(mine).toHaveCount(0);
     await waitUntilSaved(page);
   });
 
