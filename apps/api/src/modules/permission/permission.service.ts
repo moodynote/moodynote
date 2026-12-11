@@ -96,15 +96,22 @@ export class PermissionService {
   }
 
   async invalidateGroup(groupId: UserGroupId): Promise<void> {
-    const memberIds = await this.repository.findGroupMemberIds(groupId);
-    if (memberIds.length === 0) return;
+    await this.invalidateUsers(await this.groupMemberIds(groupId));
+  }
+
+  groupMemberIds(groupId: UserGroupId): Promise<UserId[]> {
+    return this.repository.findGroupMemberIds(groupId);
+  }
+
+  async invalidateUsers(userIds: UserId[]): Promise<void> {
+    if (userIds.length === 0) return;
 
     const pipeline = this.redis.multi();
-    for (const memberId of memberIds) {
-      pipeline.incr(versionKey(memberId));
+    for (const userId of userIds) {
+      pipeline.incr(versionKey(userId));
     }
     await pipeline.exec();
-    await this.realtime.accessChanged(memberIds);
+    await this.realtime.accessChanged(userIds);
   }
 
   private async currentVersion(userId: UserId): Promise<string> {

@@ -58,6 +58,14 @@ describe('PermissionService, on a change of access', () => {
     expect(order).toEqual(['cache', `told:${ANNA},${BRUNO}`]);
   });
 
+  it('tells the people it is given, with no group left to read them from', async () => {
+    const { service, order } = setUp();
+
+    await service.invalidateUsers([ANNA, BRUNO]);
+
+    expect(order).toEqual(['cache', `told:${ANNA},${BRUNO}`]);
+  });
+
   it('has nobody to tell about an empty group', async () => {
     const { service, realtime } = setUp([]);
 

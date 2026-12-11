@@ -69,10 +69,12 @@ export class GroupService {
   }
 
   async remove(groupId: UserGroupId): Promise<void> {
-    // Invalidates first, while the membership rows still exist to enumerate.
-    await this.permissions.invalidateGroup(groupId);
+    // Read while the memberships still exist, and invalidated once they are gone: a request in
+    // between would cache the role the group still gave.
+    const memberIds = await this.permissions.groupMemberIds(groupId);
     const name = await this.groups.remove(groupId);
     if (name === null) throw new GroupNotFoundError(groupId);
+    await this.permissions.invalidateUsers(memberIds);
     await this.audit.record('group.deleted', {
       targetType: 'group',
       targetId: groupId,

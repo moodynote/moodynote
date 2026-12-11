@@ -1,4 +1,4 @@
-import type { UserId, WorkspaceId } from '@moodynote/shared-types';
+import type { UserGroupId, UserId, WorkspaceId } from '@moodynote/shared-types';
 import { WorkspaceLastOwnerError } from '../../common/errors/app-error';
 import type { MemberCandidateRow } from './workspace.repository';
 import { WorkspaceService } from './workspace.service';
@@ -97,6 +97,36 @@ describe('WorkspaceService telling the open screens', () => {
 
     expect(order).toEqual(['read', 'delete', 'tell']);
     expect(told).toEqual([['ws-1', ['b-root', 'b-child']]]);
+  });
+});
+
+describe('WorkspaceService.revokeGroupAccess', () => {
+  it('forgets the cached roles once the access is gone', async () => {
+    const order: string[] = [];
+    const service = new WorkspaceService(
+      {
+        removeGroupAccess: () => {
+          order.push('remove');
+          return Promise.resolve();
+        },
+      } as never,
+      undefined as never,
+      undefined as never,
+      {
+        invalidateGroup: () => {
+          order.push('invalidate');
+          return Promise.resolve();
+        },
+      } as never,
+      undefined as never,
+      undefined as never,
+      { record: () => Promise.resolve() } as never,
+      undefined as never,
+    );
+
+    await service.revokeGroupAccess('ws-1' as WorkspaceId, 'g-1' as UserGroupId);
+
+    expect(order).toEqual(['remove', 'invalidate']);
   });
 });
 

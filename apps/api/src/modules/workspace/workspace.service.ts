@@ -302,9 +302,9 @@ export class WorkspaceService {
   }
 
   async revokeGroupAccess(workspaceId: WorkspaceId, groupId: UserGroupId): Promise<void> {
-    // Before removal, while the membership rows still exist to enumerate.
-    await this.permissions.invalidateGroup(groupId);
     await this.workspaces.removeGroupAccess(workspaceId, groupId);
+    // After the removal: a request in between would cache the role the group still gave.
+    await this.permissions.invalidateGroup(groupId);
     await this.audit.record('workspace.group_removed', {
       targetType: 'workspace',
       targetId: workspaceId,
