@@ -10,9 +10,8 @@
 Moodynote is a self-hosted infinite canvas for collaborative moodboards and brainstorming, built
 for collecting references in game development. It is an open-source alternative to Milanote.
 
-Moodynote is in development, and its first public version will be 0.5.0. Until then you build the
-container images from a clone: the [self-hosting guide](docs/SELF-HOSTING.md#installing) has the
-commands.
+Moodynote is in development, and 0.5.0 is its first public version. The
+[self-hosting guide](docs/SELF-HOSTING.md#installing) has the steps to install it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.jpg">
@@ -44,14 +43,13 @@ front.
    [`.env.example`](.env.example) to a directory on the host, and `.env.example` to `.env` beside
    them.
 2. Fill in `.env`: the hostname, the passwords and the two secrets.
-3. Build the three images from a clone of the repository.
-4. Start the stack, and point your proxy at `127.0.0.1:8080`:
+3. Start the stack, and point your proxy at `127.0.0.1:8080`:
 
    ```sh
    docker compose -f docker-compose.standalone.yml up -d
    ```
 
-5. Open the hostname. The first-run screen asks for the instance's name, the first account and a
+4. Open the hostname. The first-run screen asks for the instance's name, the first account and a
    first workspace.
 
 The [self-hosting guide](docs/SELF-HOSTING.md) has each step in full, the lines for Caddy, nginx

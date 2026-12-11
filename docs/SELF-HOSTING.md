@@ -49,16 +49,9 @@ The rest of this guide uses the standalone file. With the minimal one:
    keep `.env` with your backups, since changing any of them afterwards locks the stack out of its
    own data.
 
-3. **The images.** The compose file names `ghcr.io/moodynote/<service>:${MOODYNOTE_VERSION}`.
-   Until the first release publishes them, build them from a clone of the repository, and set
-   `MOODYNOTE_VERSION=local` in `.env`:
-
-   ```sh
-   for app in api realtime worker; do
-     docker build -f infra/docker/node.Dockerfile --build-arg APP=$app \
-       -t ghcr.io/moodynote/$app:local .
-   done
-   ```
+3. **Choose the version.** `MOODYNOTE_VERSION` in `.env` is the tag of the images, which come
+   from `ghcr.io/moodynote` for `amd64` and `arm64`. `latest` is the newest version; a number,
+   such as `0.5.0`, stays where it is until you change it.
 
 4. **Start it**, and point your proxy at `127.0.0.1:8080`. `APP_PORT` changes the port, and
    `APP_BIND=0.0.0.0` opens it to a proxy on another machine. Nothing else is published: every file
@@ -167,12 +160,10 @@ Take a backup first: a new version can change the database, and the way back to 
 is the backup.
 
 ```sh
-# In .env: MOODYNOTE_VERSION=<the new version>
+# When .env names a version: MOODYNOTE_VERSION=<the new one>
 docker compose -f docker-compose.standalone.yml pull
 docker compose -f docker-compose.standalone.yml up -d
 ```
-
-With images you build yourself, build the new version's as when installing, instead of the pull.
 
 The API brings the database up to date as it starts, inside one transaction, and a lock makes a
 second API wait while the first does it. A change that fails is undone, and the API stops and tries
