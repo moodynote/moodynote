@@ -1,4 +1,5 @@
 import type { UserId, WorkspaceId } from '@moodynote/shared-types';
+import { WorkspaceLastOwnerError } from '../../common/errors/app-error';
 import type { MemberCandidateRow } from './workspace.repository';
 import { WorkspaceService } from './workspace.service';
 
@@ -96,5 +97,47 @@ describe('WorkspaceService telling the open screens', () => {
 
     expect(order).toEqual(['read', 'delete', 'tell']);
     expect(told).toEqual([['ws-1', ['b-root', 'b-child']]]);
+  });
+});
+
+describe('WorkspaceService.addMember, for someone already a member', () => {
+  const serviceWithOwners = (directOwners: number, upserts: unknown[][]) =>
+    new WorkspaceService(
+      {
+        findMemberRole: () => Promise.resolve('owner'),
+        countDirectOwners: () => Promise.resolve(directOwners),
+        upsertMember: (...args: unknown[]) => {
+          upserts.push(args);
+          return Promise.resolve();
+        },
+        findById: () => Promise.resolve(null),
+        listAccess: () => Promise.resolve([]),
+      } as never,
+      { findByEmail: () => Promise.resolve({ id: 'u-1' }) } as never,
+      undefined as never,
+      { invalidateUser: () => Promise.resolve() } as never,
+      undefined as never,
+      undefined as never,
+      { record: () => Promise.resolve() } as never,
+      undefined as never,
+    );
+  const addAsEditor = (service: WorkspaceService) =>
+    service.addMember('ws-1' as WorkspaceId, 'ada@example.test', 'editor', 'u-9' as UserId);
+
+  it('refuses to lower the only owner', async () => {
+    const upserts: unknown[][] = [];
+
+    await expect(addAsEditor(serviceWithOwners(1, upserts))).rejects.toBeInstanceOf(
+      WorkspaceLastOwnerError,
+    );
+    expect(upserts).toEqual([]);
+  });
+
+  it('lowers an owner who is not the only one', async () => {
+    const upserts: unknown[][] = [];
+
+    await addAsEditor(serviceWithOwners(2, upserts));
+
+    expect(upserts).toEqual([['ws-1', 'u-1', 'editor']]);
   });
 });

@@ -419,6 +419,18 @@ describe('last owner', () => {
       .expect(409);
   });
 
+  it('refuses to lower the only direct owner by adding them again', async () => {
+    const workspace = await createWorkspace('Art');
+
+    const { body } = await request(server)
+      .post(`/api/workspaces/${workspace}/members`)
+      .set(admin())
+      .send({ email: ADMIN_EMAIL, role: 'editor' })
+      .expect(409);
+
+    expect(body.error.code).toBe('WORKSPACE_LAST_OWNER');
+  });
+
   it('allows removing an owner once a second one exists', async () => {
     const workspace = await createWorkspace('Art');
     const second = await seedUser(context, 'second@example.com');

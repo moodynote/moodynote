@@ -209,6 +209,7 @@ export class WorkspaceService {
     if (!user) throw new UserNotFoundError();
 
     const previousRole = await this.workspaces.findMemberRole(workspaceId, user.id as UserId);
+    if (previousRole !== null) await this.assertNotLastOwner(workspaceId, previousRole, role);
     await this.workspaces.upsertMember(workspaceId, user.id as UserId, role);
     await this.permissions.invalidateUser(user.id as UserId);
     await this.tellMember(workspaceId, user.id as UserId, previousRole, role, actorId);
