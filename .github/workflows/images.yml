@@ -1,0 +1,168 @@
+name: Images
+
+on:
+  push:
+    branches: [develop]
+    tags: ['v*']
+
+concurrency:
+  group: images-${{ github.ref }}
+  # A newer push to develop replaces the build before it. A version is never cut short.
+  cancel-in-progress: ${{ github.ref == 'refs/heads/develop' }}
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/moodynote
+
+jobs:
+  plan:
+    name: Version and tags
+    # A fork cannot write to this registry namespace.
+    if: github.repository == 'moodynote/moodynote'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tags: ${{ steps.plan.outputs.tags }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history, to tell whether a tagged commit is on main.
+          fetch-depth: 0
+
+      - id: plan
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            echo "version=edge-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            echo "tags=edge" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          version="${GITHUB_REF_NAME#v}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::The tag $GITHUB_REF_NAME is not v<major>.<minor>.<patch>."
+            exit 1
+          fi
+
+          declared="$(node -p "require('./package.json').version")"
+          if [ "$version" != "$declared" ]; then
+            echo "::error::The tag says $version and package.json says $declared."
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tagged commit is not on main."
+            exit 1
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tags=$version ${version%.*} latest" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.app }} (${{ matrix.arch }})
+    needs: plan
+    # Each architecture on a runner of its own kind: an emulated build takes several times as long.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, realtime, worker]
+        arch: [amd64, arm64]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/node.Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            APP=${{ matrix.app }}
+            APP_VERSION=${{ needs.plan.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.plan.outputs.version }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          # Pushed by digest, with no tag: the publish job tags the two architectures as one image.
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ matrix.app }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.app }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}-${{ matrix.arch }}
+
+      - name: Hand the digest to the publish job
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.app }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish ${{ matrix.app }}
+    # After every build: the three images of a version move together or not at all.
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [api, realtime, worker]
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-${{ matrix.app }}-*
+          merge-multiple: true
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Tag the two architectures as one image
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ matrix.app }}
+          TAGS: ${{ needs.plan.outputs.tags }}
+        run: |
+          tags=()
+          for tag in $TAGS; do
+            tags+=(--tag "$IMAGE:$tag")
+          done
+
+          sources=()
+          for digest in *; do
+            sources+=("$IMAGE@sha256:$digest")
+          done
+
+          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+          docker buildx imagetools inspect "$IMAGE:${TAGS%% *}"

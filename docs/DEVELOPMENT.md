@@ -177,6 +177,16 @@ the repository root. `turbo prune` cuts the build down to the app and the packag
 change elsewhere reuses the installed dependencies. The API's image also carries the built pages,
 which it serves from `WEB_ROOT`.
 
+The `Images` workflow publishes them to `ghcr.io/moodynote/<service>`, for `amd64` and `arm64`:
+
+| When                             | Tags                                                   |
+| -------------------------------- | ------------------------------------------------------ |
+| A push to `develop`              | `edge`                                                 |
+| A tag `v<major>.<minor>.<patch>` | `<major>.<minor>.<patch>`, `<major>.<minor>`, `latest` |
+
+A version's tag has to sit on `main` and match the version in the root `package.json`, or nothing
+is published.
+
 ## Migrations
 
 The API applies the pending migrations when it starts, unless `AUTO_MIGRATE_ENABLED` is false. It
