@@ -25,11 +25,10 @@ import {
   Put,
   Query,
   Req,
-  Res,
   StreamableFile,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import {
   RequireWorkspaceRole,
   WorkspaceAccess,
@@ -164,13 +163,8 @@ export class BoardController {
   @Header('Content-Type', 'application/octet-stream')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'The board document as a Yjs update' })
-  async loadDocument(
-    @Param('boardId') boardId: string,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<StreamableFile> {
-    const { state, stateVector } = await this.boards.loadDocument(parseBoardId(boardId));
-    response.setHeader('X-State-Vector', Buffer.from(stateVector).toString('base64'));
+  async loadDocument(@Param('boardId') boardId: string): Promise<StreamableFile> {
     // Nest serialises a returned Buffer as JSON; StreamableFile sends the bytes as they are.
-    return new StreamableFile(state);
+    return new StreamableFile(await this.boards.loadDocument(parseBoardId(boardId)));
   }
 }

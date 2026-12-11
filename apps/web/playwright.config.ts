@@ -64,7 +64,5 @@ export default defineConfig({
     url: `http://localhost:${String(PORT)}`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
-    // A board's state vector travels in a header, which can pass the 16 KB Node reads by default.
-    env: { NODE_OPTIONS: '--max-http-header-size=262144' },
   },
 });

@@ -20,11 +20,6 @@ import { TemplateService } from '../template/template.service';
 import { BoardRepository } from './board.repository';
 import { AuditService } from '../audit/audit.service';
 
-export type BoardDocumentState = {
-  state: Uint8Array;
-  stateVector: Uint8Array;
-};
-
 @Injectable()
 export class BoardService {
   private readonly logger = new Logger(BoardService.name);
@@ -119,16 +114,16 @@ export class BoardService {
     });
   }
 
-  async loadDocument(id: BoardId): Promise<BoardDocumentState> {
+  async loadDocument(id: BoardId): Promise<Uint8Array> {
     await this.require(id);
     const document = await this.boards.findDocument(id);
     if (!document) throw new BoardNotFoundError(id);
 
-    return { state: document.state, stateVector: document.stateVector };
+    return document.state;
   }
 
   // The update is merged onto the stored state. Replacing it would drop a concurrent client's save.
-  async applyUpdate(id: BoardId, update: Uint8Array): Promise<BoardDocumentState> {
+  async applyUpdate(id: BoardId, update: Uint8Array): Promise<Uint8Array> {
     const board = await this.require(id);
 
     const stored = await this.boards.findDocument(id);
@@ -145,7 +140,7 @@ export class BoardService {
     await this.projectDocument(id, doc);
     await this.notifyMentions(board, doc);
 
-    return { state, stateVector };
+    return state;
   }
 
   private async notifyMentions(board: BoardRow, doc: Y.Doc): Promise<void> {

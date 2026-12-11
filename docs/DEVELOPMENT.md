@@ -148,9 +148,7 @@ must already be running.
 
 The suite can borrow an instance that already runs, as the dev server can: name it in
 `VITE_API_URL`, with an administrator's account, and use one made for tests. Over https WebKit
-stops at the sign-in, for the reason given above. A board that many clients have written to
-answers with a header past the 16 KB Node reads by default. Playwright's own `vite preview` is
-started with room for it; one started by hand needs `NODE_OPTIONS=--max-http-header-size=262144`.
+stops at the sign-in, for the reason given above.
 
 What happens on the canvas is tested here and not in a unit test: the canvas is built on pointer
 capture, which jsdom does not implement.
