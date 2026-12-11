@@ -20,7 +20,12 @@ which converts videos; and Postgres, Redis and SiLo, the object storage.
 | `infra/docker-compose.standalone.yml` | Everything in the box: Postgres, Redis and SiLo, the object storage                                           |
 | `infra/docker-compose.minimal.yml`    | The same, made to give way: delete the Postgres, Redis or storage service and point its variables at your own |
 
-The rest of this guide uses the standalone file; the minimal one differs only where its header says.
+The rest of this guide uses the standalone file. With the minimal one:
+
+- `PUBLIC_URL`, the whole address with `https://`, takes the place of `APP_DOMAIN`.
+- `DATABASE_URL`, `REDIS_URL`, and `S3_ENDPOINT`, `S3_REGION` and `S3_BUCKET` name what you bring.
+  `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` are then the keys of your store.
+- A database or a Redis you delete from the file leaves its `x-depends-on-data` block too.
 
 ## Installing
 
@@ -55,7 +60,9 @@ The rest of this guide uses the standalone file; the minimal one differs only wh
    done
    ```
 
-4. **Start it**, and point your proxy at `127.0.0.1:8080` (`APP_BIND` and `APP_PORT` move it):
+4. **Start it**, and point your proxy at `127.0.0.1:8080`. `APP_PORT` changes the port, and
+   `APP_BIND=0.0.0.0` opens it to a proxy on another machine. Nothing else is published: every file
+   travels through the API.
 
    ```sh
    docker compose -f docker-compose.standalone.yml up -d

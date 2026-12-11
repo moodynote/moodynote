@@ -76,7 +76,9 @@ VITE_API_URL=http://localhost:3000 VITE_REALTIME_URL=http://localhost:3001 \
 The API brings the database up to date before it listens. Moodynote is then at
 <http://localhost:4173>, and on a new database it opens on the first-run setup. `infra/dev.env` is
 the environment of the three services, written for the stores of that compose file. After a
-change, build again and start again what changed.
+change, build again and start again what changed. Where one of the ports is taken, change it in the
+compose file, in `infra/dev.env` and in `infra/test.env`. The passwords are written in those files:
+they are not for an instance people use.
 
 For work on the pages, the dev server takes the same two variables and serves them at
 <http://localhost:5173> as they are edited:
