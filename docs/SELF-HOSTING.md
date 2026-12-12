@@ -89,8 +89,13 @@ location / {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 0;
+    gzip on;
+    gzip_types application/json;
 }
 ```
+
+nginx refuses a request over 1 MB on its own: `client_max_body_size 0` leaves the limit to Moodynote.
 
 With Traefik, a router for the hostname to the `api` service on port 3000, and its `compress`
 middleware. One proxy in front is `TRUST_PROXY_HOPS=1`, the default; behind Cloudflare, set
