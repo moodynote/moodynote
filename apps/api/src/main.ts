@@ -18,6 +18,7 @@ import { clientAddressFrom } from './front-door/client-address';
 import { onlyOnInternalPort } from './front-door/internal-port';
 import { realtimePass } from './front-door/realtime-pass';
 import { securityHeaders } from './front-door/security-headers';
+import { shutDownInOrder } from './front-door/shutdown';
 import { webPages } from './front-door/web-pages';
 
 const bootstrap = async (): Promise<void> => {
@@ -50,7 +51,6 @@ const bootstrap = async (): Promise<void> => {
   app.use(withRequestContext);
   app.use(cookieParser());
   app.use(raw({ type: 'application/octet-stream', limit: '51mb' }));
-  app.enableShutdownHooks();
 
   if (env.NODE_ENV !== 'production' && env.DEV_CORS_ORIGIN) {
     app.enableCors({ origin: env.DEV_CORS_ORIGIN, credentials: true });
@@ -70,10 +70,23 @@ const bootstrap = async (): Promise<void> => {
 
   await app.listen(env.API_PORT, '0.0.0.0');
   (app.getHttpServer() as ReturnType<typeof createServer>).on('upgrade', realtime.upgrade);
-  createServer(app.getHttpAdapter().getInstance()).listen(env.API_INTERNAL_PORT, '0.0.0.0');
+  const internalServer = createServer(app.getHttpAdapter().getInstance());
+  internalServer.listen(env.API_INTERNAL_PORT, '0.0.0.0');
+
+  // As the first process of a container, the API ends only when it exits by itself.
+  const shutdown = (): void => {
+    void shutDownInOrder({ realtime, internalServer, closeApp: () => app.close() }).then(
+      () => process.exit(0),
+      exitWithError,
+    );
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 };
 
-void bootstrap().catch((error: unknown) => {
+const exitWithError = (error: unknown): void => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exit(1);
-});
+};
+
+void bootstrap().catch(exitWithError);

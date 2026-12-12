@@ -1,8 +1,9 @@
 import express, { type Express } from 'express';
+import { once } from 'node:events';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { connect } from 'node:net';
+import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
@@ -11,6 +12,7 @@ import { clientAddressFrom } from './client-address';
 import { onlyOnInternalPort } from './internal-port';
 import { realtimePass } from './realtime-pass';
 import { securityHeaders } from './security-headers';
+import { shutDownInOrder } from './shutdown';
 import { webPages } from './web-pages';
 
 const listenOnFreePort = (server: Server): Promise<number> =>
@@ -199,6 +201,16 @@ describe('the realtime service, passed on', () => {
   let realtime: Server;
   let front: Server;
   let frontPort: number;
+  let pass: ReturnType<typeof realtimePass>;
+
+  const openPassedSocket = async (): Promise<Socket> => {
+    const socket = connect(frontPort, '127.0.0.1');
+    socket.write(
+      'GET /realtime HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n',
+    );
+    await Promise.race([once(socket, 'data'), once(socket, 'close')]);
+    return socket;
+  };
 
   beforeAll(async () => {
     realtime = createServer((incoming, response) => {
@@ -214,7 +226,7 @@ describe('the realtime service, passed on', () => {
     });
     const realtimePort = await listenOnFreePort(realtime);
 
-    const pass = realtimePass(`http://127.0.0.1:${String(realtimePort)}`);
+    pass = realtimePass(`http://127.0.0.1:${String(realtimePort)}`);
     const app = express();
     app.use(pass.requests);
     app.get('/api/health', (_, response) => response.json({ service: 'api' }));
@@ -263,5 +275,46 @@ describe('the realtime service, passed on', () => {
     );
     await new Promise<void>((resolve) => socket.once('close', () => resolve()));
     expect(socket.destroyed).toBe(true);
+  });
+
+  it('lets its server close once stopped, with a socket open and another asked for', async () => {
+    const openSocket = await openPassedSocket();
+    expect(openSocket.destroyed).toBe(false);
+
+    const closed = once(openSocket, 'close');
+    pass.stop();
+    await closed;
+    const lateSocket = await openPassedSocket();
+    expect(lateSocket.destroyed).toBe(true);
+
+    front.close();
+    await once(front, 'close');
+  });
+});
+
+describe('the shutdown', () => {
+  it('stores the board a dropped socket leaves behind before the database closes', async () => {
+    const events: string[] = [];
+    const internalServer = createServer((_, response) => {
+      events.push('board stored');
+      response.end();
+    });
+    const internalPort = await listenOnFreePort(internalServer);
+    const storeBoard = async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await fetch(`http://127.0.0.1:${String(internalPort)}`);
+    };
+
+    await shutDownInOrder({
+      realtime: { stop: () => void storeBoard() },
+      internalServer,
+      closeApp: () => {
+        events.push(internalServer.listening ? 'closed too early' : 'database closed');
+        return Promise.resolve();
+      },
+      storeWindowMs: 500,
+    });
+
+    expect(events).toEqual(['board stored', 'database closed']);
   });
 });
