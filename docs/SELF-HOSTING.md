@@ -35,14 +35,14 @@ The rest of this guide uses the standalone file. With the minimal one:
 2. **Fill in `.env`.** Every variable is checked when the services start, and one that is missing
    stops them with its name. The ones to set:
 
-   | Variable                                 | What                                                                         |
-   | ---------------------------------------- | ---------------------------------------------------------------------------- |
-   | `APP_DOMAIN`                             | The hostname, without `https://`                                             |
-   | `POSTGRES_PASSWORD`                      | The database's password                                                      |
-   | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | The storage's credentials                                                    |
-   | `JWT_SECRET`                             | Signs the sessions: `openssl rand -base64 48`                                |
-   | `MOODYNOTE_SECRET_KEY`                   | Seals the secrets the administration stores: `openssl rand -base64 32`       |
-   | `TRUST_PROXY_HOPS`, `CLIENT_IP_HEADER`   | How the visitor's address reaches the API: one proxy in front is the default |
+   | Variable                                 | What                                                                                                      |
+   | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+   | `APP_DOMAIN`                             | The hostname, without `https://`                                                                          |
+   | `POSTGRES_PASSWORD`                      | The database's password, in letters and digits alone, since it goes in an address: `openssl rand -hex 24` |
+   | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | The storage's credentials: `openssl rand -hex 24` for the password                                        |
+   | `JWT_SECRET`                             | Signs the sessions: `openssl rand -base64 48`                                                             |
+   | `MOODYNOTE_SECRET_KEY`                   | Seals the secrets the administration stores: `openssl rand -base64 32`                                    |
+   | `TRUST_PROXY_HOPS`, `CLIENT_IP_HEADER`   | How the visitor's address reaches the API: one proxy in front is the default                              |
 
    The database and storage credentials are written into their data the first time the stack
    starts, and `MOODYNOTE_SECRET_KEY` seals the OIDC client secret and the mail server's password:
