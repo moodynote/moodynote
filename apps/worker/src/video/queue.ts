@@ -13,6 +13,15 @@ import type { Outcome } from './convert';
 
 const JOB_WAIT_TIMEOUT_SECONDS = 5;
 
+const readJob = (raw: string): VideoJob | null => {
+  try {
+    const parsed = videoJobSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+};
+
 export const runVideoQueue = (
   blockingRedis: Redis,
   commandRedis: Redis,
@@ -39,18 +48,18 @@ export const runVideoQueue = (
       );
       if (raw === null) continue;
 
-      const parsed = videoJobSchema.safeParse(JSON.parse(raw));
+      const job = readJob(raw);
       const folder = await mkdtemp(join(tmpdir(), 'moodynote-video-'));
       try {
-        if (!parsed.success) {
+        if (job === null) {
           logger.error({ raw }, 'a video job that cannot be read is dropped');
         } else {
-          const outcome = await handle(parsed.data, folder);
-          logger.info({ assetId: parsed.data.assetId, outcome }, 'video conversion');
+          const outcome = await handle(job, folder);
+          logger.info({ assetId: job.assetId, outcome }, 'video conversion');
           if (outcome === 'retry') {
             await blockingRedis.lpush(
               VIDEO_JOBS_KEY,
-              JSON.stringify({ ...parsed.data, attempt: parsed.data.attempt + 1 }),
+              JSON.stringify({ ...job, attempt: job.attempt + 1 }),
             );
           }
         }

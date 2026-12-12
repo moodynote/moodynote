@@ -1,17 +1,3 @@
-# Moodynote with everything in the box: the database, Redis and the object storage are all here.
-# The proxy is not: put your own in front, with TLS, and forward one hostname to the API.
-# docs/SELF-HOSTING.md has the lines for Caddy, nginx and Traefik.
-#
-#   1. Point one DNS record at this host.
-#   2. cp .env.example .env, and fill in the secrets.
-#   3. docker compose -f docker-compose.standalone.yml up -d
-#   4. In your proxy: the hostname to 127.0.0.1:${APP_PORT:-8080}
-#
-# The object storage is not published: every file travels through the API, behind the same
-# permission check as the board it belongs to.
-#
-# docs/SELF-HOSTING.md has the rest: backups and upgrading.
-
 name: moodynote
 
 x-app-env: &app-env
@@ -39,15 +25,9 @@ services:
       <<: *app-env
       PUBLIC_URL: https://${APP_DOMAIN:?required}
       MOODYNOTE_SECRET_KEY: ${MOODYNOTE_SECRET_KEY:?required}
-      # The API brings the database up to date when it starts. Set false to run that step yourself:
-      # docs/SELF-HOSTING.md has the command, under Upgrading.
       AUTO_MIGRATE_ENABLED: ${AUTO_MIGRATE_ENABLED:-true}
-      # The visitor's address: X-Forwarded-For from the one proxy in front, or the header your edge
-      # writes it into when you name one (CF-Connecting-IP behind Cloudflare). See .env.example.
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
-    # The one way in: your proxy forwards the hostname here. Bound to this machine only by default;
-    # set APP_BIND=0.0.0.0 when the proxy runs elsewhere.
     ports:
       - '${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:3000'
     depends_on:
@@ -131,7 +111,6 @@ services:
       retries: 6
     restart: unless-stopped
 
-  # SiLo, a maintained fork of MinIO: the same data, variables and health checks. Pinned by digest.
   storage:
     image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
     command: ['server', '/data']

@@ -1622,131 +1622,122 @@ export const BoardCanvasScreen = () => {
     return rect !== null && isOverCanvas(rect, point);
   };
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      // A confirmation's buttons are not typing targets, so Delete would reach the canvas through it.
-      if (deletingBoardId !== null) return;
+  const handleKeyDown = (event: KeyboardEvent) => {
+    // A confirmation's buttons are not typing targets, so Delete would reach the canvas through it.
+    if (deletingBoardId !== null) return;
 
-      const hasShortcutModifier = event.ctrlKey || event.metaKey;
-      const key = event.key.toLowerCase();
+    const hasShortcutModifier = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
 
-      // Before the typing check: the canvas and the text in it share one undo history.
-      if (hasShortcutModifier && (key === 'z' || key === 'y')) {
-        event.preventDefault();
-        if (readOnly) return;
-        if (key === 'y' || event.shiftKey) redo();
-        else undo();
-        return;
-      }
+    // Before the typing check: the canvas and the text in it share one undo history.
+    if (hasShortcutModifier && (key === 'z' || key === 'y')) {
+      event.preventDefault();
+      if (readOnly) return;
+      if (key === 'y' || event.shiftKey) redo();
+      else undo();
+      return;
+    }
 
-      const isPlainTab =
-        event.key === 'Tab' && !event.shiftKey && !hasShortcutModifier && !event.altKey;
+    const isPlainTab =
+      event.key === 'Tab' && !event.shiftKey && !hasShortcutModifier && !event.altKey;
 
-      if (isTypingTarget(event.target)) {
-        if (
-          isPlainTab &&
-          !event.defaultPrevented &&
-          editingElementId !== null &&
-          typedInElementId(event.target) === editingElementId &&
-          leadsOnTab(editingElementId)
-        ) {
-          event.preventDefault();
-          leadFrom(editingElementId, 'right');
-          return;
-        }
-        if (event.key === ' ' || event.key === 'Enter') endStep();
-        if (event.key === 'Escape') setEditingElementId(null);
-        return;
-      }
-
-      // Ctrl+C is answered on the copy event, the only place the clipboard can be written.
-      if (hasShortcutModifier && key === 'd') {
-        // Ctrl+D opens the browser's bookmark dialog otherwise.
-        event.preventDefault();
-        if (!readOnly) duplicateSelection();
-        return;
-      }
-
-      if (hasShortcutModifier && key === 'a') {
-        event.preventDefault();
-        setEditingElementId(null);
-        setSelection(elements.map((element) => element.id));
-        return;
-      }
-
-      const zoomAction = hasShortcutModifier && !event.altKey ? ZOOM_KEYS[event.key] : undefined;
-      const isFitKey =
-        event.shiftKey && !hasShortcutModifier && !event.altKey && event.code === 'Digit1';
-      if (zoomAction !== undefined || isFitKey) {
-        event.preventDefault();
-        keyCalls.current.zoom(zoomAction ?? 'fit');
-        return;
-      }
-
-      const direction = isPlainTab
-        ? 'right'
-        : hasShortcutModifier && !event.altKey && !event.shiftKey
-          ? DIRECTION_KEYS[event.key]
-          : undefined;
-      const selectedId = selection.length === 1 ? selection[0] : undefined;
+    if (isTypingTarget(event.target)) {
       if (
-        direction !== undefined &&
-        selectedId !== undefined &&
-        isOnBoard(event.target) &&
-        leadFrom(selectedId, direction)
+        isPlainTab &&
+        !event.defaultPrevented &&
+        editingElementId !== null &&
+        typedInElementId(event.target) === editingElementId &&
+        leadsOnTab(editingElementId)
       ) {
         event.preventDefault();
+        leadFrom(editingElementId, 'right');
         return;
       }
+      if (event.key === ' ' || event.key === 'Enter') endStep();
+      if (event.key === 'Escape') setEditingElementId(null);
+      return;
+    }
 
-      if (!hasShortcutModifier && !event.altKey) {
-        if (!readOnly && (key === 'n' || key === 'f')) {
-          event.preventDefault();
-          keyCalls.current.place(key === 'n' ? 'note' : 'frame');
-          return;
-        }
-        const wanted = (Object.keys(TOOL_KEYS) as (keyof typeof TOOL_KEYS)[]).find(
-          (name) => TOOL_KEYS[name] === key,
-        );
-        if (wanted !== undefined && (!readOnly || wanted === 'laser')) {
-          event.preventDefault();
-          chooseTool(tool === wanted ? 'select' : wanted);
-          return;
-        }
-      }
-
-      if (event.key === 'Escape') {
-        if (commentingElementId !== null) setCommentingElementId(null);
-        else if (tool !== 'select') setTool('select');
-        else clearSelection();
-        return;
-      }
-
-      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-      if (doc === null || selection.length === 0) return;
-
-      // Backspace with nothing focused navigates back in some browsers.
+    // Ctrl+C is answered on the copy event, the only place the clipboard can be written.
+    if (hasShortcutModifier && key === 'd') {
+      // Ctrl+D opens the browser's bookmark dialog otherwise.
       event.preventDefault();
-      removeSelection();
-    };
+      if (!readOnly) duplicateSelection();
+      return;
+    }
 
+    if (hasShortcutModifier && key === 'a') {
+      event.preventDefault();
+      setEditingElementId(null);
+      setSelection(elements.map((element) => element.id));
+      return;
+    }
+
+    const zoomAction = hasShortcutModifier && !event.altKey ? ZOOM_KEYS[event.key] : undefined;
+    const isFitKey =
+      event.shiftKey && !hasShortcutModifier && !event.altKey && event.code === 'Digit1';
+    if (zoomAction !== undefined || isFitKey) {
+      event.preventDefault();
+      keyCalls.current.zoom(zoomAction ?? 'fit');
+      return;
+    }
+
+    const direction = isPlainTab
+      ? 'right'
+      : hasShortcutModifier && !event.altKey && !event.shiftKey
+        ? DIRECTION_KEYS[event.key]
+        : undefined;
+    const selectedId = selection.length === 1 ? selection[0] : undefined;
+    if (
+      direction !== undefined &&
+      selectedId !== undefined &&
+      isOnBoard(event.target) &&
+      leadFrom(selectedId, direction)
+    ) {
+      event.preventDefault();
+      return;
+    }
+
+    if (!hasShortcutModifier && !event.altKey) {
+      if (!readOnly && (key === 'n' || key === 'f')) {
+        event.preventDefault();
+        keyCalls.current.place(key === 'n' ? 'note' : 'frame');
+        return;
+      }
+      const wanted = (Object.keys(TOOL_KEYS) as (keyof typeof TOOL_KEYS)[]).find(
+        (name) => TOOL_KEYS[name] === key,
+      );
+      if (wanted !== undefined && (!readOnly || wanted === 'laser')) {
+        event.preventDefault();
+        chooseTool(tool === wanted ? 'select' : wanted);
+        return;
+      }
+    }
+
+    if (event.key === 'Escape') {
+      if (commentingElementId !== null) setCommentingElementId(null);
+      else if (tool !== 'select') setTool('select');
+      else clearSelection();
+      return;
+    }
+
+    if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+    if (doc === null || selection.length === 0) return;
+
+    // Backspace with nothing focused navigates back in some browsers.
+    event.preventDefault();
+    removeSelection();
+  };
+  // The listener is added once and calls what the last render made. Kept by the effect, the
+  // handler went on reading whatever the effect's list left out: the cards other people hold.
+  const latestKeyDown = useRef(handleKeyDown);
+  latestKeyDown.current = handleKeyDown;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => latestKeyDown.current(event);
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    doc,
-    selection,
-    elements,
-    tool,
-    deletingBoardId,
-    readOnly,
-    commentingElementId,
-    editingElementId,
-    arrowStyle,
-    view.snapToGrid,
-    undo,
-    redo,
-    endStep,
-  ]);
+  }, []);
 
   const onCopied = useRef(copySelection);
   onCopied.current = copySelection;

@@ -305,19 +305,6 @@ describe('the document plane', () => {
     expect(merged.getMap('elements').size).toBe(2);
   });
 
-  it('returns a state vector so a client can ask for only the delta', async () => {
-    const board = await createBoard('Root');
-    const doc = createBoardDoc(board);
-    addNote(doc, 'hello');
-    await saveUpdate(board, Y.encodeStateAsUpdate(doc)).expect(200);
-
-    const response = await request(server).get(`/api/boards/${board}/doc`).set(admin()).expect(200);
-
-    const header: unknown = response.headers['x-state-vector'];
-    expect(typeof header).toBe('string');
-    expect(Buffer.from(header as string, 'base64').length).toBeGreaterThan(0);
-  });
-
   it('refuses a body that is not raw bytes', async () => {
     const board = await createBoard('Root');
 

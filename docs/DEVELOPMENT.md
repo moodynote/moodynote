@@ -76,7 +76,10 @@ VITE_API_URL=http://localhost:3000 VITE_REALTIME_URL=http://localhost:3001 \
 The API brings the database up to date before it listens. Moodynote is then at
 <http://localhost:4173>, and on a new database it opens on the first-run setup. `infra/dev.env` is
 the environment of the three services, written for the stores of that compose file. After a
-change, build again and start again what changed.
+change, build again and start again what changed. Where one of the ports is taken, change it in the
+compose file, in `infra/dev.env` and in `infra/test.env`. The passwords are written in those files:
+they are not for an instance people use. `PUBLIC_URL` there is plain http because the pages are: with
+an https address the browser drops the session's cookie, and signing in does nothing.
 
 For work on the pages, the dev server takes the same two variables and serves them at
 <http://localhost:5173> as they are edited:
@@ -148,9 +151,9 @@ must already be running.
 
 The suite can borrow an instance that already runs, as the dev server can: name it in
 `VITE_API_URL`, with an administrator's account, and use one made for tests. Over https WebKit
-stops at the sign-in, for the reason given above. A board that many clients have written to
-answers with a header past the 16 KB Node reads by default. Playwright's own `vite preview` is
-started with room for it; one started by hand needs `NODE_OPTIONS=--max-http-header-size=262144`.
+stops at the sign-in, for the reason given above.
+
+In CI this job stays on `ubuntu-24.04`: Playwright 1.57 cannot install its browsers on 26.04.
 
 What happens on the canvas is tested here and not in a unit test: the canvas is built on pointer
 capture, which jsdom does not implement.
@@ -175,7 +178,18 @@ docker build -f infra/docker/node.Dockerfile --build-arg APP=api -t moodynote-ap
 One Dockerfile builds the three services, chosen with `APP` (`api`, `realtime` or `worker`), from
 the repository root. `turbo prune` cuts the build down to the app and the packages it uses, so a
 change elsewhere reuses the installed dependencies. The API's image also carries the built pages,
-which it serves from `WEB_ROOT`.
+which it serves from `WEB_ROOT`, and the Liberation fonts beside poppler: a PDF can name Helvetica,
+Times or Courier without carrying them, and with no font its first page is drawn without text.
+
+The `Images` workflow publishes them to `ghcr.io/moodynote/<service>`, for `amd64` and `arm64`:
+
+| When                             | Tags                                                   |
+| -------------------------------- | ------------------------------------------------------ |
+| A push to `develop`              | `edge`                                                 |
+| A tag `v<major>.<minor>.<patch>` | `<major>.<minor>.<patch>`, `<major>.<minor>`, `latest` |
+
+A version's tag has to sit on `main` and match the version in the root `package.json`, or nothing
+is published.
 
 ## Migrations
 
