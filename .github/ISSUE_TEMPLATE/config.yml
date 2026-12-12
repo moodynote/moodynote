@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: An idea or a question
+    url: https://github.com/moodynote/moodynote/discussions
+    about: It starts as a discussion.
+  - name: A vulnerability
+    url: https://github.com/moodynote/moodynote/security/advisories/new
+    about: It is reported in private.
