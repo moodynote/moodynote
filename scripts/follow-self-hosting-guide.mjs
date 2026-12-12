@@ -251,15 +251,22 @@ const requireVersion = async (expected) => {
   if (version !== expected) throw new Error(`The instance runs ${version}, not ${expected}.`);
 };
 
-const requireRealtime = async (baseUrl) => {
+const openRealtimeSocket = async (baseUrl) => {
   const socket = new WebSocket(`${baseUrl.replace(/^http/, 'ws')}/realtime`);
   try {
     await once(socket, 'open', { signal: AbortSignal.timeout(SOCKET_TIMEOUT_MS) });
   } catch {
     throw new Error(`The realtime socket did not open through ${baseUrl}.`);
-  } finally {
-    socket.close();
   }
+  return socket;
+};
+
+const requireCleanStop = async () => {
+  await openRealtimeSocket(CADDY_URL);
+  run('docker compose -p moodynote stop');
+  const exits = run("docker compose -p moodynote ps --all --format '{{.Service}} {{.ExitCode}}'");
+  const unclean = exits.split('\n').filter((line) => line !== '' && !line.endsWith(' 0'));
+  if (unclean.length > 0) throw new Error(`Killed, or stopped on an error: ${unclean.join(', ')}.`);
 };
 
 // The API compresses the pages itself and leaves its JSON answers to the proxy.
@@ -275,7 +282,7 @@ const checkProxy = async (baseUrl, { workspaceId, certificatePath }) => {
   run(`node scripts/verify-deployment.mjs ${baseUrl}`, {
     env: { NODE_EXTRA_CA_CERTS: certificatePath },
   });
-  await requireRealtime(baseUrl);
+  (await openRealtimeSocket(baseUrl)).close();
 
   const token = await signIn();
   await requireCompressedAnswers(baseUrl, token, workspaceId);
@@ -334,6 +341,7 @@ const followGuide = async ({ images, version, from }) => {
     await requireInstanceIntact(instance);
   });
 
+  await step('Stop with someone connected', requireCleanStop);
   run('docker compose -p moodynote down --volumes');
   const olderDirectory = await step(`Install ${from}`, () => install(`v${from}`, from));
   const olderInstance = await step(`First run of ${from}`, completeFirstRun);
