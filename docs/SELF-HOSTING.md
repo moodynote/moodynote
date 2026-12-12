@@ -172,7 +172,11 @@ docker compose -f docker-compose.standalone.yml up -d
 
 The API brings the database up to date as it starts, inside one transaction, and a lock makes a
 second API wait while the first does it. A change that fails is undone, and the API stops and tries
-again on its next start: `docker compose logs api` says why.
+again on its next start. This says why:
+
+```sh
+docker compose -f docker-compose.standalone.yml logs api
+```
 
 To run that step yourself instead, set `AUTO_MIGRATE_ENABLED=false` and, after the backup and the
 pull, before starting the new version:
