@@ -217,7 +217,15 @@ import { strokeOpacity, type Stroke, type StrokeTool } from './canvas/stroke';
 import { useArrowDraft } from './canvas/use-arrow-draft';
 import { ALIGN_REACH_PX, alignedToNeighbours, type Guide } from './canvas/alignment';
 import { DraftPlacement, type Draft } from './canvas/draft-placement';
-import { HISTORY_GLYPH, PLACE_GLYPH, TOOL_KEYS, Tile } from './canvas/tool-tile';
+import {
+  HISTORY_GLYPH,
+  PLACE_GLYPH,
+  PLACE_KEYS,
+  PLACE_NAME,
+  TOOL_KEYS,
+  Tile,
+  type PlacedCard,
+} from './canvas/tool-tile';
 import { useBoardStatus } from '../../shell/board-status-store';
 import { useDragToPlace, type PlacementHandlers } from './canvas/use-drag-to-place';
 import { useDrawing } from './canvas/use-drawing';
@@ -1710,9 +1718,13 @@ export const BoardCanvasScreen = () => {
     }
 
     if (!hasShortcutModifier && !event.altKey) {
-      if (!readOnly && (key === 'n' || key === 'f')) {
+      const placed = (Object.keys(PLACE_KEYS) as PlacedCard[]).find(
+        (card) => PLACE_KEYS[card] === key,
+      );
+      if (placed !== undefined && !readOnly) {
         event.preventDefault();
-        keyCalls.current.place(key === 'n' ? 'note' : 'frame');
+        // A key held down repeats, and would place one card after another.
+        if (!event.repeat) keyCalls.current.place(placed);
         return;
       }
       const wanted = (Object.keys(TOOL_KEYS) as (keyof typeof TOOL_KEYS)[]).find(
@@ -1816,6 +1828,10 @@ export const BoardCanvasScreen = () => {
     return () => window.removeEventListener('paste', onPaste);
   }, []);
 
+  // The tile of a picture or a file waits for the uploads under way, and so does its key.
+  const canPlace = (card: PlacedCard): boolean =>
+    (card !== 'image' && card !== 'file') || upload.pendingCount === 0;
+
   const keyActions = {
     zoom: (which: ZoomAction) => {
       if (which === 'in') zoomBy(1.25);
@@ -1823,9 +1839,13 @@ export const BoardCanvasScreen = () => {
       else if (which === 'reset') zoomTo(1);
       else zoomToFit(boundsOf(elements));
     },
-    place: (what: 'note' | 'frame') => {
-      if (what === 'note') createNote(null);
-      else createFrame(null);
+    place: (card: PlacedCard) => {
+      if (card === 'note') createNote(null);
+      else if (card === 'board') startBoard(null);
+      else if (card === 'link') startLink(null);
+      else if (card === 'frame') createFrame(null);
+      else if (card === 'swatch') createSwatch(null);
+      else if (canPlace(card)) chooseFileFor(card)(null);
     },
   };
   const keyCalls = useRef(keyActions);
@@ -1843,28 +1863,14 @@ export const BoardCanvasScreen = () => {
     const commands: Command[] = [];
 
     if (!readOnly) {
-      commands.push(
-        command('add-note', 'add', t('board.addNote'), () => createNote(null), {
-          keys: KEYS.addNote,
-          keywords: t('commands.words.note'),
-        }),
-        command('add-board', 'add', t('board.addBoard'), () => startBoard(null)),
-        command('add-link', 'add', t('link.add'), () => startLink(null), {
-          keywords: t('commands.words.link'),
-        }),
-        command('add-frame', 'add', t('frame.add'), () => createFrame(null), {
-          keys: KEYS.addFrame,
-        }),
-        command('add-image', 'add', t('board.addImage'), () => imagePicker.current?.click(), {
-          keywords: t('commands.words.image'),
-        }),
-        command('add-file', 'add', t('board.addFile'), () => filePicker.current?.click(), {
-          keywords: t('commands.words.file'),
-        }),
-        command('add-swatch', 'add', t('board.addSwatch'), () => createSwatch(null), {
-          keywords: t('commands.words.swatch'),
-        }),
-      );
+      for (const card of (Object.keys(PLACE_KEYS) as PlacedCard[]).filter(canPlace)) {
+        commands.push(
+          command(`add-${card}`, 'add', t(PLACE_NAME[card]), () => keyCalls.current.place(card), {
+            keys: [PLACE_KEYS[card].toUpperCase()],
+            keywords: t(`commands.words.${card}`),
+          }),
+        );
+      }
     }
 
     for (const name of Object.keys(TOOL_KEYS) as (keyof typeof TOOL_KEYS)[]) {
@@ -3035,31 +3041,33 @@ const Toolbar = ({
           {...note}
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.note}
-          hint={t('tile.shortcut', { name: t('board.addNote'), key: KEYS.addNote[0] })}
           label={t('tile.note')}
-          name={t('board.addNote')}
+          name={t(PLACE_NAME.note)}
+          shortcut={PLACE_KEYS.note}
         />
         <Tile
           {...board}
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.board}
           label={t('tile.board')}
-          name={t('board.addBoard')}
+          name={t(PLACE_NAME.board)}
+          shortcut={PLACE_KEYS.board}
         />
         <Tile
           {...link}
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.link}
           label={t('tile.link')}
-          name={t('link.add')}
+          name={t(PLACE_NAME.link)}
+          shortcut={PLACE_KEYS.link}
         />
         <Tile
           {...frame}
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.frame}
-          hint={t('tile.shortcut', { name: t('frame.add'), key: KEYS.addFrame[0] })}
           label={t('tile.frame')}
-          name={t('frame.add')}
+          name={t(PLACE_NAME.frame)}
+          shortcut={PLACE_KEYS.frame}
         />
 
         <Tile
@@ -3071,7 +3079,8 @@ const Toolbar = ({
             pendingUploadCount > 0 ? t('board.uploading', { count: pendingUploadCount }) : undefined
           }
           label={t('tile.image')}
-          name={t('board.addImage')}
+          name={t(PLACE_NAME.image)}
+          shortcut={PLACE_KEYS.image}
         />
         <input
           accept={`${IMAGE_ACCEPT},video/*`}
@@ -3091,7 +3100,8 @@ const Toolbar = ({
           disabled={pendingUploadCount > 0}
           glyph={PLACE_GLYPH.file}
           label={t('tile.file')}
-          name={t('board.addFile')}
+          name={t(PLACE_NAME.file)}
+          shortcut={PLACE_KEYS.file}
         />
         <input
           className="hidden"
@@ -3108,7 +3118,8 @@ const Toolbar = ({
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.swatch}
           label={t('tile.swatch')}
-          name={t('board.addSwatch')}
+          name={t(PLACE_NAME.swatch)}
+          shortcut={PLACE_KEYS.swatch}
         />
 
         <span aria-hidden className="mx-1.5 size-1 shrink-0 rounded-full bg-border-strong" />

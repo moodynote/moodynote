@@ -124,14 +124,11 @@ export const CanvasTools = ({
         ) : (
           <Tile
             glyph={<Glyph>{TOOL_GLYPH[option]}</Glyph>}
-            hint={t('tile.shortcut', {
-              name: t(`canvas.tool.${option}`),
-              key: TOOL_KEYS[option].toUpperCase(),
-            })}
             key={option}
             label={t(`canvas.tool.${option}`)}
             onClick={() => onTool(tool === option ? 'select' : option)}
             selected={tool === option}
+            shortcut={TOOL_KEYS[option]}
           />
         ),
       )}

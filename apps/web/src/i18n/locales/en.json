@@ -515,6 +515,8 @@
     "export": "Export as {{format}}",
     "words": {
       "note": "new sticky text",
+      "board": "nested folder page",
+      "frame": "section group area",
       "link": "url bookmark web",
       "image": "picture photo video upload",
       "file": "upload document",
