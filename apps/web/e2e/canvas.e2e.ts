@@ -945,6 +945,21 @@ test.describe('the canvas', () => {
     await waitUntilSaved(page);
   });
 
+  test('places one stamp with the keyboard, however long Enter is held', async ({ page }) => {
+    await openCanvas(page);
+    const stickers = page.locator('[data-element-type="sticker"]');
+
+    await page.getByRole('button', { name: 'Stamp' }).click();
+    await page.getByRole('group', { name: 'Stamps' }).getByRole('button', { name: 'Love' }).focus();
+    for (let repeat = 0; repeat < 3; repeat += 1) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(stickers).toHaveCount(1);
+
+    await page.keyboard.press('Control+z');
+    await expect(stickers).toHaveCount(0);
+    await waitUntilSaved(page);
+  });
+
   test('drags a stamp out of its panel, and none by a click', async ({ page }) => {
     await openCanvas(page);
     const box = await surfaceBox(page);

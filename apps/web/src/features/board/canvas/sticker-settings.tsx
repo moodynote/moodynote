@@ -1,6 +1,6 @@
 import { STAMP_WORD_MAX_LENGTH } from '@moodynote/shared-types';
 import { Button, TextField, cn, inkColor } from '@moodynote/ui';
-import { useRef, type MouseEvent, type PointerEvent, type Ref } from 'react';
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InkSwatches } from './ink-swatches';
 import { BlankStamp, StampView } from './stamp-view';
@@ -56,6 +56,10 @@ export const StickerSettings = ({
     // cannot drag, so it places.
     onClick: (event: MouseEvent) => {
       if (event.detail === 0) onPlace(held);
+    },
+    // Enter held down clicks again and again.
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'Enter' && event.repeat) event.preventDefault();
     },
   });
 
