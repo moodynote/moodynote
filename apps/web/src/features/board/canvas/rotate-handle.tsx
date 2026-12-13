@@ -85,6 +85,7 @@ export const RotateHandle = ({
         "before:absolute before:-inset-1.5 before:rounded-full before:content-['']",
         rotating ? 'cursor-grabbing' : 'cursor-grab',
       )}
+      data-handle
       onDoubleClick={() => onRotate(0)}
       onKeyDown={onKeyDown}
       onPointerDown={rotate}

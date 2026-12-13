@@ -8,16 +8,18 @@ export type TouchRole = 'chrome' | 'pass' | 'board';
 
 export const touchRole = ({
   onBoard,
+  onHandle = false,
   toolInHand,
   elementSelected,
 }: {
   onBoard: boolean;
+  onHandle?: boolean;
   toolInHand: boolean;
   // Null when the finger is not on a card.
   elementSelected: boolean | null;
 }): TouchRole => {
   if (!onBoard) return 'chrome';
-  if (toolInHand || elementSelected === true) return 'pass';
+  if (onHandle || toolInHand || elementSelected === true) return 'pass';
   return 'board';
 };
 

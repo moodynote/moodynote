@@ -523,6 +523,7 @@ const ElementViewBody = ({
                 'border-2 border-canvas bg-accent shadow-resting',
                 "before:absolute before:-inset-2 before:content-['']",
               )}
+              data-handle
               onPointerDown={resize}
               style={{ cursor: resizeCursor(element.rotation) }}
               type="button"
