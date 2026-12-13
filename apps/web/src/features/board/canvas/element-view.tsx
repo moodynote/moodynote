@@ -47,7 +47,9 @@ import {
   type Size,
 } from './sizing';
 import { useHoldSettled, type Hand } from '../presence';
-import { EMOJI_FONT, stickerEmoji } from './stickers';
+import { wordFrame } from './stamp-letters';
+import { StampView } from './stamp-view';
+import { EMOJI_FONT, readSticker, stampedWord } from './stickers';
 import { FileBody } from './file-view';
 import { fileCard, type FileCard } from './files';
 import { SwatchBody, colorUnder } from './swatch-view';
@@ -205,7 +207,13 @@ const ElementViewBody = ({
   const latestMeasurement = useRef(measurement);
   latestMeasurement.current = measurement;
   const swatch = readSwatch(element);
-  const natural = swatch === null ? naturalSize(element) : swatchLayout(swatch.colors.length);
+  const word = stampedWord(element);
+  const natural =
+    swatch !== null
+      ? swatchLayout(swatch.colors.length)
+      : word !== null
+        ? wordFrame(word)
+        : naturalSize(element);
   const [copiedColor, setCopiedColor] = useState<string | null>(null);
   const copiedTimeout = useRef(0);
   const naturalWidth = natural?.width ?? null;
@@ -777,8 +785,12 @@ const Body = ({
   }
 
   if (element.type === 'sticker') {
-    const emoji = stickerEmoji(element);
-    return emoji === null ? null : (
+    const sticker = readSticker(element);
+    if (sticker === null) return null;
+    if (!('emoji' in sticker)) {
+      return <StampView height={element.height} seed={element.id} stamp={sticker} />;
+    }
+    return (
       <div
         className="flex shrink-0 grow basis-auto select-none items-center justify-center leading-none"
         style={{
@@ -787,7 +799,7 @@ const Body = ({
           filter: 'drop-shadow(0 1px 2px rgb(0 0 0 / 0.22))',
         }}
       >
-        {emoji}
+        {sticker.emoji}
       </div>
     );
   }

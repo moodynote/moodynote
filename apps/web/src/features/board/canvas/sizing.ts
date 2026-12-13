@@ -32,7 +32,10 @@ export const sizingPolicy = (type: ElementType, natural: Size | null): SizingPol
   if (type === 'link') {
     return { kind: 'aspect', ratio: LINK_SIZE.width / LINK_SIZE.height, floor: LINK_MIN_SIZE };
   }
-  if (type === 'sticker') return { kind: 'aspect', ratio: 1, floor: STICKER_MIN_SIZE };
+  if (type === 'sticker') {
+    const ratio = natural === null ? 1 : natural.width / natural.height;
+    return { kind: 'aspect', ratio, floor: STICKER_MIN_SIZE };
+  }
   if (type === 'color_swatch' && natural !== null && natural.height > 0) {
     return {
       kind: 'aspect',

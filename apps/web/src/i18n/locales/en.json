@@ -572,8 +572,21 @@
   },
   "sticker": {
     "panel": "Stickers",
-    "recent": "Last used",
-    "any": "Any emoji"
+    "ink": "Ink",
+    "word": "Your own word",
+    "stamp": {
+      "yes": "Yes",
+      "no": "No",
+      "maybe": "Maybe",
+      "love": "Love",
+      "top_pick": "Top pick",
+      "question": "Question",
+      "important": "Important",
+      "look": "Look",
+      "on_hold": "On hold",
+      "here": "Here",
+      "date": "Today"
+    }
   },
   "export": {
     "title": "Export",

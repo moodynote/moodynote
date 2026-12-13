@@ -15,8 +15,10 @@ import { elementColor, noteVariant, type CanvasElement } from './elements';
 import { DEFAULT_FRAME_COLOR, readFrame } from './frames';
 import type { Rect, Viewport } from './geometry';
 import { IconGlyph } from './icon-glyph';
+import { InkSwatches } from './ink-swatches';
 import { outlineBox } from './selection';
 import { TagEditor } from '../tag-editor';
+import { stampInk } from './stickers';
 import { DEFAULT_SWATCH_COLOR, SWATCH_MAX, readSwatch } from './swatches';
 import { usePanelPlacement } from './use-panel-placement';
 
@@ -96,6 +98,7 @@ export const SelectionToolbar = ({
   const isFrame = element.type === 'frame';
   const isContainer = element.type === 'container';
   const swatch = readSwatch(element);
+  const ink = stampInk(element);
   const isLivePortal = isContainer && !isBoardGone;
   const currentColor = isFrame
     ? (readFrame(element)?.color ?? DEFAULT_FRAME_COLOR)
@@ -173,6 +176,20 @@ export const SelectionToolbar = ({
                 onPick={(hex) => onColor(element.id, hex)}
                 openDown={flippedBelow}
                 paint={paperBackground}
+              />
+            </div>
+
+            <span aria-hidden className="h-5 w-px bg-border" />
+          </>
+        )}
+
+        {ink !== null && (
+          <>
+            <div className="flex items-center gap-0.5 pr-1">
+              <InkSwatches
+                current={ink}
+                onPick={(hex) => onColor(element.id, hex)}
+                pickerOpensDown={flippedBelow}
               />
             </div>
 

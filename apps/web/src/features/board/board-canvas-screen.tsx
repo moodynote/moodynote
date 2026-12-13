@@ -103,11 +103,12 @@ import {
 } from './canvas/swatches';
 import { addFile, attachFile, openFile } from './canvas/files';
 import {
-  DEFAULT_STICKER,
-  STICKER_SIZE,
-  addSticker,
-  loadRecentStickers,
-  rememberSticker,
+  addStamp,
+  loadStampPad,
+  saveStampPad,
+  stampOf,
+  stampSize,
+  type StampPad,
 } from './canvas/stickers';
 import {
   ERASER_REACH_PX,
@@ -430,8 +431,7 @@ export const BoardCanvasScreen = () => {
     null,
   );
   const [tool, setTool] = useState<CanvasTool>('select');
-  const [recentStickers, setRecentStickers] = useState(loadRecentStickers);
-  const [sticker, setSticker] = useState(() => recentStickers[0] ?? DEFAULT_STICKER);
+  const [stampPad, setStampPad] = useState(loadStampPad);
   const stampFrom = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const [watchedVideoId, setWatchedVideoId] = useState<ElementId | null>(null);
   const [ink, setInk] = useState<Record<StrokeTool | 'shape', { color: string; size: number }>>({
@@ -984,14 +984,15 @@ export const BoardCanvasScreen = () => {
     if (targetDoc === null || at === null || readOnly) return;
 
     endStep();
-    const corner = snapPoint({ x: at.x - STICKER_SIZE / 2, y: at.y - STICKER_SIZE / 2 });
+    const pressed = stampOf(stampPad, stampPad.held, new Date());
+    const size = stampSize(pressed);
+    const corner = snapPoint({ x: at.x - size.width / 2, y: at.y - size.height / 2 });
     targetDoc.transact(() => {
-      const id = addSticker(targetDoc, corner, sticker);
+      const id = addStamp(targetDoc, corner, pressed);
       const board = placeChildren(readElements(targetDoc));
       const stamped = board.find((element) => element.id === id);
       if (stamped !== undefined) settleDrop(targetDoc, board, [stamped]);
     });
-    setRecentStickers(rememberSticker(sticker));
   };
 
   const startBoard = (drop: Point | null) => {
@@ -2692,13 +2693,15 @@ export const BoardCanvasScreen = () => {
               onSize={(size) => {
                 if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], size } });
               }}
-              onSticker={setSticker}
+              onStampPad={(pad) => {
+                setStampPad(pad);
+                saveStampPad(pad);
+              }}
               filePicker={filePicker}
               imagePicker={imagePicker}
               onTool={chooseTool}
               onUndo={undo}
-              recentStickers={recentStickers}
-              sticker={sticker}
+              stampPad={stampPad}
               tool={tool}
               pendingUploadCount={upload.pendingCount}
             />
@@ -2941,9 +2944,8 @@ const Toolbar = ({
   onColor,
   onSize,
   onArrowStyle,
-  sticker,
-  recentStickers,
-  onSticker,
+  stampPad,
+  onStampPad,
   swatch,
   imagePicker,
   filePicker,
@@ -2969,9 +2971,8 @@ const Toolbar = ({
   onColor: (hex: string) => void;
   onSize: (size: number) => void;
   onArrowStyle: (patch: Partial<ArrowStyle>) => void;
-  sticker: string;
-  recentStickers: readonly string[];
-  onSticker: (emoji: string) => void;
+  stampPad: StampPad;
+  onStampPad: (pad: StampPad) => void;
   imagePicker: RefObject<HTMLInputElement | null>;
   filePicker: RefObject<HTMLInputElement | null>;
 }) => {
@@ -2991,9 +2992,7 @@ const Toolbar = ({
         tool={tool}
       />
 
-      {tool === 'sticker' && (
-        <StickerSettings current={sticker} onPick={onSticker} recent={recentStickers} />
-      )}
+      {tool === 'sticker' && <StickerSettings onPad={onStampPad} pad={stampPad} />}
 
       {tool === 'arrow' && (
         <div className="pointer-events-auto rounded-panel bg-surface p-1.5 shadow-floating">

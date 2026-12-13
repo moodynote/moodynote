@@ -141,9 +141,29 @@ export const colorSwatchDataSchema = z.object({
   sourceAssetId: assetIdSchema.nullable(),
 });
 
-export const stickerDataSchema = z.object({
-  emoji: z.string().min(1).max(16),
-});
+export const STAMP_MARKS = [
+  'yes',
+  'no',
+  'maybe',
+  'love',
+  'top_pick',
+  'question',
+  'important',
+  'look',
+  'on_hold',
+  'here',
+] as const;
+export type StampMark = (typeof STAMP_MARKS)[number];
+
+export const STAMP_WORD_MAX_LENGTH = 24;
+
+export const stickerDataSchema = z.union([
+  z.object({ mark: z.enum(STAMP_MARKS), color: hexColorSchema }),
+  z.object({ date: z.iso.date(), color: hexColorSchema }),
+  z.object({ word: z.string().min(1).max(STAMP_WORD_MAX_LENGTH), color: hexColorSchema }),
+  // The app no longer offers these, and still draws them on the boards that hold one.
+  z.object({ emoji: z.string().min(1).max(16) }),
+]);
 
 const elementBaseSchema = z.object({
   id: elementIdSchema,

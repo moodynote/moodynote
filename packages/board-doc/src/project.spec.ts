@@ -98,6 +98,20 @@ describe('project', () => {
     expect(project(doc).elements[0]?.searchText).toBe('Art direction Colour studies Example');
   });
 
+  it.each([
+    ['a word', { word: 'Final', color: '#c8452f' }, 'Final'],
+    ['a date', { date: '2026-03-09', color: '#33332f' }, '2026-03-09'],
+    ['a mark', { mark: 'love' as const, color: '#c8452f' }, ''],
+    ['an emoji', { emoji: '👍' }, '👍'],
+  ])('projects a sticker of %s, and finds it by what it says', (_, data, searchText) => {
+    const doc = makeBoardDoc();
+    createElement(doc, { type: 'sticker', x: 0, y: 0, width: 72, height: 72, data });
+
+    const { elements, rejected } = project(doc);
+    expect(rejected).toEqual([]);
+    expect(elements[0]).toMatchObject({ data, searchText });
+  });
+
   it('leaves searchText empty for elements that carry no text', () => {
     const doc = makeBoardDoc();
     createElement(doc, {

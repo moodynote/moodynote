@@ -953,14 +953,13 @@ test.describe('the canvas', () => {
     await page.getByRole('button', { name: 'Sticker' }).click();
     await expect(surface).toHaveAttribute('data-tool', 'sticker');
     const panel = page.getByRole('group', { name: 'Stickers' });
-    // An earlier run may have left it among the last used as well.
-    await panel.getByRole('button', { name: '🔥', exact: true }).last().click();
+    await panel.getByRole('button', { name: 'Love' }).click();
 
     const first = { x: box.x + 300, y: box.y + 220 };
     await page.mouse.click(first.x, first.y);
     await page.mouse.click(box.x + 420, box.y + 220);
     await expect(stickers).toHaveCount(2);
-    await expect(stickers.first()).toHaveText('🔥');
+    await expect(stickers.first().getByRole('img', { name: 'Love' })).toBeVisible();
 
     const stamped = await stickers.first().boundingBox();
     if (stamped === null) throw new Error('the sticker is not laid out');
@@ -973,17 +972,25 @@ test.describe('the canvas', () => {
     await page.mouse.up();
     await expect(stickers).toHaveCount(2);
 
-    await panel.getByRole('textbox', { name: 'Any emoji' }).fill('🦊');
+    await panel.getByRole('textbox', { name: 'Your own word' }).fill('Final');
     await page.mouse.click(box.x + 540, box.y + 220);
     await expect(stickers).toHaveCount(3);
-    await expect(stickers.last()).toHaveText('🦊');
-    await expect(
-      panel.getByRole('group', { name: 'Last used' }).getByRole('button').first(),
-    ).toHaveText('🦊');
+    const word = stickers.last().getByRole('img', { name: 'Final' });
+    await expect(word).toBeVisible();
+    const wordBox = await stickers.last().boundingBox();
+    expect(wordBox?.width ?? 0).toBeGreaterThan((wordBox?.height ?? 0) * 1.5);
 
     await page.keyboard.press('Escape');
     await expect(surface).toHaveAttribute('data-tool', 'select');
     await expect(panel).toHaveCount(0);
+
+    const inkOf = () => word.evaluate((svg) => getComputedStyle(svg).color);
+    const firstInk = await inkOf();
+    await stickers.last().click();
+    await page.getByRole('button', { name: 'Blue' }).click();
+    await expect.poll(inkOf).not.toBe(firstInk);
+    await page.keyboard.press('Control+z');
+    await expect.poll(inkOf).toBe(firstInk);
 
     for (const remaining of [2, 1, 0]) {
       await page.keyboard.press('Control+z');
