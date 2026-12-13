@@ -2,7 +2,7 @@ import { createBoardDoc } from '@moodynote/board-doc';
 import type { BoardId } from '@moodynote/shared-types';
 import { DEFAULT_NOTE_COLOR, NOTE_PALETTE } from '@moodynote/ui';
 import { describe, expect, it } from 'vitest';
-import { addNote, elementColor, readElements, setElementData } from './elements';
+import { addNote, elementColor, readElements, resizeElement, setElementData } from './elements';
 
 const BOARD_ID = '11111111-1111-4111-8111-111111111111' as BoardId;
 
@@ -34,5 +34,15 @@ describe('the colour of a note', () => {
     setElementData(doc, id, { color: '#3366ff' });
 
     expect(colorOf(doc)).toBe('#3366ff');
+  });
+});
+
+describe('resizeElement', () => {
+  it('keeps the size it is given, below the floor of a note too', () => {
+    const doc = createBoardDoc(BOARD_ID);
+    const id = addNote(doc, { x: 0, y: 0 });
+    resizeElement(doc, id, 64.4, 31.6);
+
+    expect(readElements(doc)[0]).toMatchObject({ width: 64, height: 32 });
   });
 });

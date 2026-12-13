@@ -17,7 +17,7 @@ import type { AssetId, ElementId, ElementType } from '@moodynote/shared-types';
 import { DEFAULT_NOTE_COLOR, paperColor } from '@moodynote/ui';
 import type * as Y from 'yjs';
 import type { Ends } from './geometry';
-import { LINK_SIZE, MIN_ELEMENT_SIDE } from './sizing';
+import { LINK_SIZE } from './sizing';
 
 export const NOTE_WIDTH = 220;
 export const NOTE_HEIGHT = 160;
@@ -180,8 +180,8 @@ export const moveElement = (doc: Y.Doc, id: ElementId, x: number, y: number): vo
 
 export const resizeElement = (doc: Y.Doc, id: ElementId, width: number, height: number): void => {
   updateElement(doc, id, {
-    width: Math.round(Math.max(MIN_ELEMENT_SIDE, width)),
-    height: Math.round(Math.max(MIN_ELEMENT_SIDE, height)),
+    width: Math.round(width),
+    height: Math.round(height),
   });
 };
 
