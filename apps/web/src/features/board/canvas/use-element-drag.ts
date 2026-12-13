@@ -3,6 +3,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { isPinned, readArrow } from './arrows';
 import type { CanvasElement } from './elements';
 import { DRAG_THRESHOLD_PX, snappedToGrid, type Point, type Rect } from './geometry';
+import { footprint } from './rotation';
 
 const CLICK_HOLD_LIMIT_MS = 400;
 
@@ -121,12 +122,11 @@ export const useElementDrag = ({
       const isFreeMove = event.altKey;
       const targetX = pointerOnBoard.x - active.gripX;
       const targetY = pointerOnBoard.y - active.gripY;
-      const aligned = isFreeMove
-        ? (onAlign?.(null) ?? null)
-        : (onAlign?.({ x: targetX, y: targetY, width: element.width, height: element.height }) ??
-          null);
-      const toX = aligned?.x ?? (snapToGrid && !isFreeMove ? snappedToGrid(targetX) : targetX);
-      const toY = aligned?.y ?? (snapToGrid && !isFreeMove ? snappedToGrid(targetY) : targetY);
+      const target = footprint({ ...element, x: targetX, y: targetY });
+      const aligned = onAlign?.(isFreeMove ? null : target) ?? null;
+      const settled = (value: number) => (snapToGrid && !isFreeMove ? snappedToGrid(value) : value);
+      const toX = targetX + (aligned?.x ?? settled(target.x)) - target.x;
+      const toY = targetY + (aligned?.y ?? settled(target.y)) - target.y;
       onMoveBy(element.id, toX - element.x, toY - element.y);
     },
 

@@ -4,6 +4,7 @@ import { DEFAULT_INK_COLOR } from '@moodynote/ui';
 import type * as Y from 'yjs';
 import type { CanvasElement } from './elements';
 import type { Point } from './geometry';
+import { unrotated } from './rotation';
 import {
   simplifyStroke,
   strokeBox,
@@ -179,8 +180,9 @@ export const shapeOutlinePoints = (shape: Shape): number[] => {
   return points;
 };
 
-export const isShapeUnder = (element: CanvasElement, point: Point, reach: number): boolean => {
+export const isShapeUnder = (element: CanvasElement, at: Point, reach: number): boolean => {
   if (element.type !== 'drawing') return false;
+  const point = unrotated(element, at);
 
   if (
     point.x < element.x - reach ||
@@ -222,8 +224,9 @@ export const shapePath = (shape: Shape): string => {
   );
 };
 
-export const isStrokeUnder = (element: CanvasElement, point: Point, reach: number): boolean => {
+export const isStrokeUnder = (element: CanvasElement, at: Point, reach: number): boolean => {
   if (element.type !== 'drawing') return false;
+  const point = unrotated(element, at);
 
   if (
     point.x < element.x - reach ||

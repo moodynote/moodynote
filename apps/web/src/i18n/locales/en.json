@@ -266,6 +266,7 @@
   },
   "canvas": {
     "resize": "Resize",
+    "rotate": "Rotate",
     "bringToFront": "To front",
     "lock": "Lock",
     "unlock": "Unlock",

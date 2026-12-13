@@ -26,6 +26,18 @@ describe('exportRegion', () => {
     });
   });
 
+  it('holds a rotated card as it is drawn', () => {
+    const doc = createBoardDoc(BOARD);
+    const note = addNote(doc, { x: 0, y: 0 });
+    updateElement(doc, note, { width: 400, height: 100, rotation: Math.PI / 2 });
+
+    const region = exportRegion(placed(doc));
+    expect(region.x).toBeCloseTo(150 - 48, 6);
+    expect(region.y).toBeCloseTo(-150 - 48, 6);
+    expect(region.width).toBeCloseTo(100 + 96, -1);
+    expect(region.height).toBeCloseTo(400 + 96, -1);
+  });
+
   it('gives a board with nothing on it a page of its own', () => {
     expect(exportRegion([])).toEqual({ x: 0, y: 0, width: 640, height: 400 });
   });

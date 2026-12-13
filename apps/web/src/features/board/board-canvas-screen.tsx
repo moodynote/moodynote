@@ -147,6 +147,7 @@ import {
   readElements,
   removeElement,
   resizeElement,
+  rotateElement,
   setElementData,
   setLocked,
   type CanvasElement,
@@ -196,12 +197,14 @@ import { RemoteCursor } from './canvas/remote-cursor';
 import { RemoteDraft, draftingOf } from './canvas/remote-draft';
 import {
   boundsOf,
+  copyCorner,
   elementsWithin,
   outlineBox,
   selectionBounds,
   toggleSelection,
   withSelection,
 } from './canvas/selection';
+import { footprint, type RotatedRect } from './canvas/rotation';
 import { CommentBadges, CommentPanel, type Drafts } from './canvas/comment-panel';
 import {
   CommentToolbar,
@@ -784,7 +787,7 @@ export const BoardCanvasScreen = () => {
     const target = elements.find((element) => element.id === focusElementId);
     if (target !== undefined) {
       setSelection([target.id]);
-      zoomToFit({ x: target.x, y: target.y, width: target.width, height: target.height });
+      zoomToFit(footprint(target));
       if (searchParams.get('comments') === '1') setCommentingElementId(target.id);
     }
     setSearchParams({}, { replace: true });
@@ -1070,16 +1073,16 @@ export const BoardCanvasScreen = () => {
   };
 
   const duplicateSelection = () => {
-    const box = selectionBounds(elements, selection);
-    if (doc === null || box === null) return;
+    const corner = copyCorner(elements, selection);
+    if (doc === null || corner === null) return;
 
     const clipping = snapshotElements(doc, selection);
     if (clipping === null) return;
 
     endStep();
     const created = restoreElements(doc, clipping, {
-      x: box.x + DUPLICATE_OFFSET,
-      y: box.y + DUPLICATE_OFFSET,
+      x: corner.x + DUPLICATE_OFFSET,
+      y: corner.y + DUPLICATE_OFFSET,
     });
     clipping.holder.destroy();
 
@@ -1120,12 +1123,7 @@ export const BoardCanvasScreen = () => {
           element.type !== 'drawing' &&
           !movesWithFrame(element, chosenIds),
       )
-      .map((element) => ({
-        x: element.x,
-        y: element.y,
-        width: element.width,
-        height: element.height,
-      }));
+      .map(footprint);
 
     const alignment = alignedToNeighbours(target, neighbours, ALIGN_REACH_PX / viewport.scale);
     if (alignment.guides.length > 0 || guides.length > 0) setGuides(alignment.guides);
@@ -1308,14 +1306,8 @@ export const BoardCanvasScreen = () => {
     pinch,
   });
 
-  const boxes = useMemo<ReadonlyMap<ElementId, Rect>>(
-    () =>
-      new Map(
-        elements.map((element) => [
-          element.id,
-          { x: element.x, y: element.y, width: element.width, height: element.height },
-        ]),
-      ),
+  const boxes = useMemo<ReadonlyMap<ElementId, RotatedRect>>(
+    () => new Map(elements.map((element) => [element.id, element])),
     [elements],
   );
 
@@ -1945,6 +1937,9 @@ export const BoardCanvasScreen = () => {
     onFit: (id: ElementId, size: Size) => {
       if (!readOnly && doc !== null) fitElement(doc, id, size);
     },
+    onRotate: (id: ElementId, rotation: number) => {
+      if (doc !== null) rotateElement(doc, id, rotation);
+    },
     onAlign: alignDrag,
     onHold: holdSelection,
     onMoveBy: moveSelection,
@@ -2134,6 +2129,7 @@ export const BoardCanvasScreen = () => {
                     onDrop={cardCalls.onDrop}
                     onEdit={cardCalls.onEdit}
                     onFit={cardCalls.onFit}
+                    onRotate={cardCalls.onRotate}
                     onAlign={cardCalls.onAlign}
                     onHold={cardCalls.onHold}
                     onMoveBy={cardCalls.onMoveBy}

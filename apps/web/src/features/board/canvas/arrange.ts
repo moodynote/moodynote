@@ -1,6 +1,7 @@
 import type { ElementId } from '@moodynote/shared-types';
 import type { CanvasElement } from './elements';
 import type { Rect } from './geometry';
+import { footprint } from './rotation';
 import { boundsOf } from './selection';
 
 export const ALIGNMENTS = ['left', 'centreX', 'right', 'top', 'middleY', 'bottom'] as const;
@@ -11,14 +12,19 @@ export type Distribution = (typeof DISTRIBUTIONS)[number];
 
 export type Placement = { id: ElementId; x: number; y: number };
 
+/** From where the card's footprint goes to where the card itself does. */
 const placementIfMoved = (element: CanvasElement, x: number, y: number): Placement | null => {
-  const at = { x: Math.round(x), y: Math.round(y) };
+  const box = footprint(element);
+  const at = {
+    x: Math.round(element.x + x - box.x),
+    y: Math.round(element.y + y - box.y),
+  };
   return at.x === element.x && at.y === element.y ? null : { id: element.id, ...at };
 };
 
 const alignedWithin = (
   box: Rect,
-  element: CanvasElement,
+  element: Rect,
   alignment: Alignment,
 ): { x: number; y: number } => {
   switch (alignment) {
@@ -45,7 +51,7 @@ export const alignedTo = (
   if (box === null) return [];
 
   return elements.flatMap((element) => {
-    const at = alignedWithin(box, element, alignment);
+    const at = alignedWithin(box, footprint(element), alignment);
     const move = placementIfMoved(element, at.x, at.y);
     return move === null ? [] : [move];
   });
@@ -58,8 +64,10 @@ export const distributedAlong = (
   if (elements.length < 3) return [];
 
   const isHorizontal = along === 'horizontal';
-  const sizeOf = (element: CanvasElement) => (isHorizontal ? element.width : element.height);
-  const startOf = (element: CanvasElement) => (isHorizontal ? element.x : element.y);
+  const sizeOf = (element: CanvasElement) =>
+    isHorizontal ? footprint(element).width : footprint(element).height;
+  const startOf = (element: CanvasElement) =>
+    isHorizontal ? footprint(element).x : footprint(element).y;
 
   const sorted = [...elements].sort((a, b) => startOf(a) - startOf(b));
   const first = sorted[0];
@@ -75,8 +83,8 @@ export const distributedAlong = (
 
   for (const element of sorted) {
     const move = isHorizontal
-      ? placementIfMoved(element, cursor, element.y)
-      : placementIfMoved(element, element.x, cursor);
+      ? placementIfMoved(element, cursor, footprint(element).y)
+      : placementIfMoved(element, footprint(element).x, cursor);
     if (move !== null) moves.push(move);
     cursor += sizeOf(element) + gap;
   }

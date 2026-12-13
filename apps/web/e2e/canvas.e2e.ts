@@ -7,6 +7,7 @@ const UNDONE = 'Retractable';
 const LEFT = 'Caught on the left';
 const RIGHT = 'Caught on the right';
 const PANNED = 'Stays put while the board moves';
+const ROTATED = 'Turned on its side';
 const PAUSED = 'Dragged with a pause in it';
 const ABOVE = 'The higher of the two';
 const BELOW = 'The lower of the two';
@@ -1005,6 +1006,67 @@ test.describe('the canvas', () => {
       await page.keyboard.press('Control+z');
       await expect(stickers).toHaveCount(remaining);
     }
+    await waitUntilSaved(page);
+  });
+
+  test('rotates a card by its handle, resizes it as it stands, and takes both back', async ({
+    page,
+  }) => {
+    await openCanvas(page);
+    const box = await surfaceBox(page);
+    await dropNote(page, ROTATED, { x: box.x + 420, y: box.y + 320 });
+    const note = noteWith(page, ROTATED);
+    const handle = page.getByRole('slider', { name: 'Rotate' });
+    const middleOf = async (target: Locator) => {
+      const at = await target.boundingBox();
+      if (at === null) throw new Error('it is not laid out');
+      return { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+    };
+    const drag = async (target: Locator, to: { x: number; y: number }) => {
+      const from = await middleOf(target);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 10 });
+      await page.mouse.up();
+    };
+
+    const centre = await middleOf(note);
+    const grip = await middleOf(handle);
+    const dx = grip.x - centre.x;
+    const dy = grip.y - centre.y;
+    await drag(handle, { x: centre.x - dy, y: centre.y + dx });
+    await expect(handle).toHaveAttribute('aria-valuenow', '90');
+    const upright = await note.boundingBox();
+    if (upright === null) throw new Error('the note is not laid out');
+    expect(upright.height).toBeGreaterThan(upright.width);
+    const turned = await middleOf(note);
+    expect(Math.abs(turned.x - centre.x)).toBeLessThan(2);
+    expect(Math.abs(turned.y - centre.y)).toBeLessThan(2);
+
+    const corner = page.getByRole('button', { name: 'Resize' });
+    const cornerAt = await middleOf(corner);
+    await drag(corner, { x: cornerAt.x - 40, y: cornerAt.y + 60 });
+    const grown = await note.boundingBox();
+    if (grown === null) throw new Error('the note is not laid out');
+    expect(Math.abs(grown.height - upright.height - 60)).toBeLessThan(3);
+    expect(Math.abs(grown.width - upright.width - 40)).toBeLessThan(3);
+    expect(Math.abs(grown.y - upright.y)).toBeLessThan(2);
+
+    await page.keyboard.press('Control+z');
+    await expect
+      .poll(async () => (await note.boundingBox())?.height)
+      .toBeCloseTo(upright.height, 0);
+    await page.keyboard.press('Control+z');
+    await expect(handle).toHaveAttribute('aria-valuenow', '0');
+
+    await handle.focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(handle).toHaveAttribute('aria-valuenow', '15');
+    await handle.dblclick();
+    await expect(handle).toHaveAttribute('aria-valuenow', '0');
+
+    await page.keyboard.press('Delete');
+    await expect(note).toHaveCount(0);
     await waitUntilSaved(page);
   });
 

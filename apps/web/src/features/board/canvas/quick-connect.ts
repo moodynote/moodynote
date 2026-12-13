@@ -13,6 +13,7 @@ import {
 } from './elements';
 import { fitFrame, placeChildren } from './frames';
 import { overlaps, type Point, type Rect, type Size } from './geometry';
+import { footprint } from './rotation';
 
 export type Direction = 'right' | 'down' | 'left' | 'up';
 
@@ -55,7 +56,7 @@ export const nextSpot = (
         : source.y - LEAD_GAP - size.height,
   };
   const step = isHorizontal ? size.height + SIBLING_GAP : size.width + SIBLING_GAP;
-  const obstacles = elements.filter(obstructs);
+  const obstacles = elements.filter(obstructs).map(footprint);
 
   for (let tried = 0; tried < MAX_PLACEMENT_TRIES; tried += 1) {
     const spot = snap({
@@ -85,7 +86,7 @@ export const leadNote = (
   const size: Size = isFromNote
     ? { width: source.width, height: source.height }
     : { width: NOTE_WIDTH, height: NOTE_HEIGHT };
-  const spot = nextSpot(elements, source, size, direction, snap);
+  const spot = nextSpot(elements, footprint(source), size, direction, snap);
   const frame =
     source.parentId === null
       ? null

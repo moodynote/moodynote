@@ -17,7 +17,8 @@ import {
   type ArrowStyle,
 } from './arrows';
 import type { CanvasElement } from './elements';
-import { DRAG_THRESHOLD_PX, type Point, type Rect } from './geometry';
+import { DRAG_THRESHOLD_PX, type Point } from './geometry';
+import { svgRotation, type RotatedRect } from './rotation';
 
 export const ANCHOR_REACH_PX = 22;
 
@@ -75,13 +76,8 @@ export const useArrowDraft = ({
   const gesture = useRef<Draft | null>(null);
   const [aiming, setAiming] = useState<{ reaimedId: ElementId | null } | null>(null);
 
-  const boxes = (): Map<ElementId, Rect> =>
-    new Map(
-      elements.map((element) => [
-        element.id,
-        { x: element.x, y: element.y, width: element.width, height: element.height },
-      ]),
-    );
+  const boxes = (): Map<ElementId, RotatedRect> =>
+    new Map(elements.map((element) => [element.id, element]));
 
   const endAt = (point: Point, otherEnd: ArrowEnd): ArrowEnd => {
     const end = endUnder(elements, point, ANCHOR_REACH_PX / scale);
@@ -111,6 +107,7 @@ export const useArrowDraft = ({
     holdOutline.current?.setAttribute('y', String(box.y));
     holdOutline.current?.setAttribute('width', String(box.width));
     holdOutline.current?.setAttribute('height', String(box.height));
+    holdOutline.current?.setAttribute('transform', svgRotation(box));
   };
 
   // Written straight onto the paths, not through state, so following the hand renders nothing.

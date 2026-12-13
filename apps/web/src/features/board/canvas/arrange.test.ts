@@ -9,6 +9,12 @@ const at = (index: number, x: number, y: number, width = 100, height = 100): Can
   ({ id: id(index), x, y, width, height }) as CanvasElement;
 
 describe('alignedTo', () => {
+  it('lines up a rotated card by what is drawn of it', () => {
+    const upright = { ...at(1, 100, 100, 200, 100), rotation: Math.PI / 2 };
+
+    expect(alignedTo([at(2, 0, 0), upright], 'left')).toEqual([{ id: id(1), x: -50, y: 100 }]);
+  });
+
   it('brings everything to the leftmost edge in the selection', () => {
     const moves = alignedTo([at(1, 100, 0), at(2, 400, 200), at(3, 250, 400)], 'left');
 

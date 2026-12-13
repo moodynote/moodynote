@@ -215,6 +215,7 @@ const SharedBoard = ({ apiBase, doc, title }: { apiBase: string; doc: Y.Doc; tit
                 onOpenVideo={setWatchedVideoId}
                 onRelease={doNothing}
                 onResize={doNothing}
+                onRotate={doNothing}
                 onSelect={doNothing}
                 readOnly
                 rendition={renditionFor(element, viewport.scale)}

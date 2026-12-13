@@ -4,6 +4,7 @@ import { NOTE_PALETTE, paperColor } from '@moodynote/ui';
 import type * as Y from 'yjs';
 import { moveElement, setElementData, type CanvasElement } from './elements';
 import type { Point, Rect } from './geometry';
+import { centreOf, footprint } from './rotation';
 import type { Size } from './sizing';
 
 export const FRAME_WIDTH = 560;
@@ -50,11 +51,6 @@ const covers = (box: Rect, point: Point): boolean =>
   point.x <= box.x + box.width &&
   point.y >= box.y &&
   point.y <= box.y + box.height;
-
-const centreOf = (box: Rect): Point => ({
-  x: box.x + box.width / 2,
-  y: box.y + box.height / 2,
-});
 
 // Children are stored relative to their frame; the result is in board coordinates.
 export const placeChildren = (elements: readonly CanvasElement[]): CanvasElement[] => {
@@ -145,8 +141,9 @@ export const minFrameSize = (elements: readonly CanvasElement[], frame: CanvasEl
 
   for (const element of elements) {
     if (element.parentId !== frame.id) continue;
-    width = Math.max(width, element.x + element.width - frame.x + FRAME_PADDING);
-    height = Math.max(height, element.y + element.height - frame.y + FRAME_PADDING);
+    const box = footprint(element);
+    width = Math.max(width, box.x + box.width - frame.x + FRAME_PADDING);
+    height = Math.max(height, box.y + box.height - frame.y + FRAME_PADDING);
   }
 
   return { width, height };
@@ -170,15 +167,16 @@ export const fitFrame = (
 ): void => {
   if (children.length === 0) return;
 
-  const left = Math.min(frame.x, ...children.map((child) => child.x - FRAME_PADDING));
-  const top = Math.min(frame.y, ...children.map((child) => child.y - FRAME_PADDING));
+  const boxes = children.map(footprint);
+  const left = Math.min(frame.x, ...boxes.map((box) => box.x - FRAME_PADDING));
+  const top = Math.min(frame.y, ...boxes.map((box) => box.y - FRAME_PADDING));
   const right = Math.max(
     frame.x + frame.width,
-    ...children.map((child) => child.x + child.width + FRAME_PADDING),
+    ...boxes.map((box) => box.x + box.width + FRAME_PADDING),
   );
   const bottom = Math.max(
     frame.y + frame.height,
-    ...children.map((child) => child.y + child.height + FRAME_PADDING),
+    ...boxes.map((box) => box.y + box.height + FRAME_PADDING),
   );
 
   const covered =

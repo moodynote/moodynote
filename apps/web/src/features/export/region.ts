@@ -2,6 +2,7 @@ import type { ElementId } from '@moodynote/shared-types';
 import { readArrow } from '../board/canvas/arrows';
 import type { CanvasElement } from '../board/canvas/elements';
 import type { Rect } from '../board/canvas/geometry';
+import { footprint } from '../board/canvas/rotation';
 
 const BOARD_MARGIN = 48;
 const FRAME_MARGIN = 24;
@@ -23,13 +24,11 @@ export const exportRegion = (
   let right = Number.NEGATIVE_INFINITY;
   let bottom = Number.NEGATIVE_INFINITY;
   for (const element of shown) {
-    left = Math.min(left, element.x);
-    top = Math.min(top, element.y);
-    right = Math.max(right, element.x + element.width);
-    bottom = Math.max(
-      bottom,
-      element.y + element.height + (element.tags.length > 0 ? TAGS_HEIGHT : 0),
-    );
+    const box = footprint(element);
+    left = Math.min(left, box.x);
+    top = Math.min(top, box.y);
+    right = Math.max(right, box.x + box.width);
+    bottom = Math.max(bottom, box.y + box.height + (element.tags.length > 0 ? TAGS_HEIGHT : 0));
   }
 
   return {

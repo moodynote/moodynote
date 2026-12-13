@@ -2,7 +2,15 @@ import { createBoardDoc } from '@moodynote/board-doc';
 import type { BoardId } from '@moodynote/shared-types';
 import { DEFAULT_NOTE_COLOR, NOTE_PALETTE } from '@moodynote/ui';
 import { describe, expect, it } from 'vitest';
-import { addNote, elementColor, readElements, resizeElement, setElementData } from './elements';
+import {
+  addNote,
+  elementColor,
+  readElements,
+  resizeElement,
+  rotateElement,
+  setElementData,
+} from './elements';
+import { centreOf, rotated } from './rotation';
 
 const BOARD_ID = '11111111-1111-4111-8111-111111111111' as BoardId;
 
@@ -44,5 +52,22 @@ describe('resizeElement', () => {
     resizeElement(doc, id, 64.4, 31.6);
 
     expect(readElements(doc)[0]).toMatchObject({ width: 64, height: 32 });
+  });
+
+  it('keeps the top left corner of a rotated card where it is drawn', () => {
+    const doc = createBoardDoc(BOARD_ID);
+    const id = addNote(doc, { x: 100, y: 100 });
+    rotateElement(doc, id, Math.PI / 3);
+    const drawnCorner = () => {
+      const [note] = readElements(doc);
+      return rotated(note!, centreOf(note!), note!.rotation);
+    };
+
+    const before = drawnCorner();
+    resizeElement(doc, id, 400, 90);
+
+    expect(readElements(doc)[0]).toMatchObject({ width: 400, height: 90 });
+    expect(drawnCorner().x).toBeCloseTo(before.x, 6);
+    expect(drawnCorner().y).toBeCloseTo(before.y, 6);
   });
 });

@@ -35,6 +35,8 @@ import {
   type NoteVariant,
 } from './elements';
 import type { Point, Rect } from './geometry';
+import { RotateHandle } from './rotate-handle';
+import { canRotate, centreOf, footprint, resizeCursor, rotated } from './rotation';
 import { IconGlyph, LinkGlyph } from './icon-glyph';
 import {
   growthToFit,
@@ -101,6 +103,7 @@ export type ElementViewProps = {
   onDrop: (id: ElementId) => void;
   onResize: (id: ElementId, width: number, height: number) => void;
   onFit: (id: ElementId, size: Size) => void;
+  onRotate: (id: ElementId, rotation: number) => void;
   onOpenBoard: (boardId: BoardId) => void;
   onOpenLink: (url: string) => void;
   onOpenFile: (card: FileCard) => void;
@@ -165,6 +168,7 @@ const ElementViewBody = ({
   onDrop,
   onResize,
   onFit,
+  onRotate,
   onOpenBoard,
   onOpenLink,
   onOpenFile,
@@ -318,7 +322,8 @@ const ElementViewBody = ({
     if (shouldCancelDrag) drag.onPointerCancel();
   }, [shouldCancelDrag, drag]);
 
-  const tilt = drag.dragging || editing || isInk ? 0 : paperTilt(element.id);
+  const isStraight = element.rotation === 0;
+  const tilt = drag.dragging || editing || isInk || !isStraight ? 0 : paperTilt(element.id);
 
   const cursor = boardTakesPress
     ? ''
@@ -363,10 +368,12 @@ const ElementViewBody = ({
     const onMoveResize = (move: PointerEvent) => {
       if (move.pointerId !== pointerId) return;
       const scale = scaleNow();
-      askedSize = {
-        width: startWidth + (move.clientX - startX) / scale,
-        height: startHeight + (move.clientY - startY) / scale,
-      };
+      const grown = rotated(
+        { x: (move.clientX - startX) / scale, y: (move.clientY - startY) / scale },
+        { x: 0, y: 0 },
+        -element.rotation,
+      );
+      askedSize = { width: startWidth + grown.x, height: startHeight + grown.y };
       applyResizeStep();
     };
     const finishResize = () => {
@@ -392,8 +399,12 @@ const ElementViewBody = ({
     window.addEventListener('pointercancel', onCancelResize);
   };
 
-  const placement = `translate(${element.x}px, ${element.y}px) rotate(${tilt}deg)`;
-  const resizable = selected && !element.locked && !heldShown && !readOnly && isResizable(policy);
+  const angle = isStraight ? `${tilt}deg` : `${element.rotation}rad`;
+  const placement = `translate(${element.x}px, ${element.y}px) rotate(${angle})`;
+  const isInHand = selected && !element.locked && !heldShown && !readOnly;
+  const resizable = isInHand && isResizable(policy);
+  const rotatable = isInHand && !grouped && !editing && canRotate(element.type);
+  const drawnBox = footprint(element);
 
   return (
     <>
@@ -484,8 +495,8 @@ const ElementViewBody = ({
           className="pointer-events-none absolute flex flex-wrap gap-1"
           data-element-tags={element.id}
           style={{
-            transform: `translate(${element.x}px, ${element.y + element.height + 6}px)`,
-            width: element.width,
+            transform: `translate(${drawnBox.x}px, ${drawnBox.y + drawnBox.height + 6}px)`,
+            width: drawnBox.width,
           }}
         >
           {element.tags.map((tag) => (
@@ -499,21 +510,36 @@ const ElementViewBody = ({
         </div>
       )}
 
-      {resizable && (
+      {(resizable || rotatable) && (
         <div
           className="pointer-events-none absolute origin-center"
           style={{ transform: placement, width: element.width, height: element.height }}
         >
-          <button
-            aria-label={t('canvas.resize')}
-            className={cn(
-              'pointer-events-auto absolute -bottom-2 -right-2 size-3.5 cursor-nwse-resize rounded-full',
-              'border-2 border-canvas bg-accent shadow-resting',
-              "before:absolute before:-inset-2 before:content-['']",
-            )}
-            onPointerDown={resize}
-            type="button"
-          />
+          {resizable && (
+            <button
+              aria-label={t('canvas.resize')}
+              className={cn(
+                'pointer-events-auto absolute -bottom-2 -right-2 size-3.5 rounded-full',
+                'border-2 border-canvas bg-accent shadow-resting',
+                "before:absolute before:-inset-2 before:content-['']",
+              )}
+              onPointerDown={resize}
+              style={{ cursor: resizeCursor(element.rotation) }}
+              type="button"
+            />
+          )}
+          {rotatable && (
+            <RotateHandle
+              centreOnScreen={() => {
+                const box = shell.current?.getBoundingClientRect();
+                return box === undefined ? null : centreOf(box);
+              }}
+              onHold={() => onHold(element.id)}
+              onRelease={onRelease}
+              onRotate={(rotation) => onRotate(element.id, rotation)}
+              rotation={element.rotation}
+            />
+          )}
         </div>
       )}
     </>
@@ -535,6 +561,7 @@ const sameElement = (a: CanvasElement, b: CanvasElement): boolean =>
     a.y === b.y &&
     a.width === b.width &&
     a.height === b.height &&
+    a.rotation === b.rotation &&
     a.index === b.index &&
     a.locked === b.locked &&
     a.tags.join('\n') === b.tags.join('\n') &&
