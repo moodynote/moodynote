@@ -944,55 +944,64 @@ test.describe('the canvas', () => {
     await waitUntilSaved(page);
   });
 
-  test('stamps a sticker at each click until it is put down, one step each', async ({ page }) => {
+  test('drags a sticker out of its panel, and none by a click', async ({ page }) => {
     await openCanvas(page);
     const box = await surfaceBox(page);
-    const surface = page.locator('.canvas-surface');
     const stickers = page.locator('[data-element-type="sticker"]');
 
     await page.getByRole('button', { name: 'Sticker' }).click();
-    await expect(surface).toHaveAttribute('data-tool', 'sticker');
     const panel = page.getByRole('group', { name: 'Stickers' });
-    await panel.getByRole('button', { name: 'Love' }).click();
+    const love = panel.getByRole('button', { name: 'Love' });
+    await love.click();
+    await expect(love).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.click(box.x + 300, box.y + 120);
+    await expect(stickers).toHaveCount(0);
+
+    const dragOut = async (stamp: Locator, to: { x: number; y: number }) => {
+      await stamp.hover();
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 8 });
+      await expect(page.locator('[data-placing="sticker"]')).toBeVisible();
+      await page.mouse.up();
+      await expect(page.locator('[data-placing="sticker"]')).toHaveCount(0);
+    };
 
     const first = { x: box.x + 300, y: box.y + 220 };
-    await page.mouse.click(first.x, first.y);
-    await page.mouse.click(box.x + 420, box.y + 220);
-    await expect(stickers).toHaveCount(2);
+    await dragOut(love, first);
+    await expect(stickers).toHaveCount(1);
     await expect(stickers.first().getByRole('img', { name: 'Love' })).toBeVisible();
-
     const stamped = await stickers.first().boundingBox();
     if (stamped === null) throw new Error('the sticker is not laid out');
     expect(Math.abs(stamped.x + stamped.width / 2 - first.x)).toBeLessThan(8);
     expect(Math.abs(stamped.y + stamped.height / 2 - first.y)).toBeLessThan(8);
 
-    await page.mouse.move(box.x + 300, box.y + 360);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 380, box.y + 360, { steps: 6 });
-    await page.mouse.up();
-    await expect(stickers).toHaveCount(2);
+    const panelBox = await panel.boundingBox();
+    if (panelBox === null) throw new Error('the panel is not laid out');
+    await dragOut(love, { x: panelBox.x + panelBox.width / 2, y: panelBox.y + 60 });
+    await expect(stickers).toHaveCount(1);
 
-    await panel.getByRole('textbox', { name: 'Your own word' }).fill('Final');
-    await page.mouse.click(box.x + 540, box.y + 220);
-    await expect(stickers).toHaveCount(3);
+    await panel.getByRole('textbox', { name: 'Text' }).fill('Final');
+    await dragOut(panel.getByRole('button', { name: 'Final' }), {
+      x: box.x + 540,
+      y: box.y + 220,
+    });
+    await expect(stickers).toHaveCount(2);
     const word = stickers.last().getByRole('img', { name: 'Final' });
     await expect(word).toBeVisible();
     const wordBox = await stickers.last().boundingBox();
     expect(wordBox?.width ?? 0).toBeGreaterThan((wordBox?.height ?? 0) * 1.5);
 
     await page.keyboard.press('Escape');
-    await expect(surface).toHaveAttribute('data-tool', 'select');
     await expect(panel).toHaveCount(0);
 
     const inkOf = () => word.evaluate((svg) => getComputedStyle(svg).color);
     const firstInk = await inkOf();
-    await stickers.last().click();
     await page.getByRole('button', { name: 'Blue' }).click();
     await expect.poll(inkOf).not.toBe(firstInk);
     await page.keyboard.press('Control+z');
     await expect.poll(inkOf).toBe(firstInk);
 
-    for (const remaining of [2, 1, 0]) {
+    for (const remaining of [1, 0]) {
       await page.keyboard.press('Control+z');
       await expect(stickers).toHaveCount(remaining);
     }

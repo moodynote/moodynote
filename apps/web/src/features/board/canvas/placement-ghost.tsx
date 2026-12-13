@@ -6,6 +6,8 @@ import { IMAGE_MAX_SIDE, LINK_HEIGHT, LINK_WIDTH, NOTE_HEIGHT, NOTE_WIDTH } from
 import { FRAME_HEIGHT, FRAME_WIDTH } from './frames';
 import type { Point, Size, Viewport } from './geometry';
 import { CONTAINER_SIZE, FILE_SIZE } from './sizing';
+import { StampView } from './stamp-view';
+import { stampSize, type Stamp } from './stickers';
 import { DEFAULT_SWATCH_COLOR, swatchLayout } from './swatches';
 
 export type PlacementKind = 'note' | 'board' | 'link' | 'frame' | 'image' | 'file' | 'swatch';
@@ -86,6 +88,37 @@ export const PlacementGhost = ({
         </div>
       )}
       {isNote && <NoteFold />}
+    </div>
+  );
+};
+
+/** The seed is the id the sticker will have, so the stamp in the hand is the one that lands. */
+export const StampGhost = ({
+  stamp,
+  seed,
+  point,
+  scale,
+  isOverCanvas,
+}: {
+  stamp: Stamp;
+  seed: string;
+  point: Point;
+  scale: number;
+  isOverCanvas: boolean;
+}) => {
+  const { width, height } = stampSize(stamp);
+
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        'pointer-events-none fixed z-[var(--z-overlay)] transition-opacity',
+        !isOverCanvas && 'opacity-30',
+      )}
+      data-placing="sticker"
+      style={{ left: point.x - (width * scale) / 2, top: point.y - (height * scale) / 2 }}
+    >
+      <StampView height={height * scale} seed={seed} stamp={stamp} />
     </div>
   );
 };

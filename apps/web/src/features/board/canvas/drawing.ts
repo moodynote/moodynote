@@ -18,6 +18,10 @@ export type ShapeTool = 'rectangle' | 'ellipse' | 'line';
 export type CanvasTool =
   'select' | StrokeTool | ShapeTool | 'eraser' | 'arrow' | 'laser' | 'sticker';
 
+/** The stickers are dragged out of a panel, with nothing in hand on the board meanwhile. */
+export const toolOnBoard = (tool: CanvasTool): Exclude<CanvasTool, 'sticker'> =>
+  tool === 'sticker' ? 'select' : tool;
+
 export const isStrokeTool = (tool: CanvasTool): tool is StrokeTool =>
   tool === 'pen' || tool === 'marker' || tool === 'highlighter';
 

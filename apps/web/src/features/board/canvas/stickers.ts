@@ -2,6 +2,7 @@ import { asDataMap, createElement, ELEMENT_FIELD } from '@moodynote/board-doc';
 import {
   STAMP_MARKS,
   STAMP_WORD_MAX_LENGTH,
+  newElementId,
   stickerDataSchema,
   type ElementDataFor,
   type ElementId,
@@ -34,8 +35,14 @@ export const stampSize = (stamp: Stamp): Size => {
   };
 };
 
-export const addStamp = (doc: Y.Doc, position: Point, stamp: Stamp): ElementId =>
+export const addStamp = (
+  doc: Y.Doc,
+  position: Point,
+  stamp: Stamp,
+  id: ElementId = newElementId(),
+): ElementId =>
   createElement(doc, {
+    id,
     type: 'sticker',
     x: Math.round(position.x),
     y: Math.round(position.y),

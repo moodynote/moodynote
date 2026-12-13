@@ -162,12 +162,18 @@ const DateArt = ({ date }: { date: string }) => {
   );
 };
 
+const WordBorder = ({ width, height }: { width: number; height: number }) => (
+  <>
+    <rect height={height - 5} rx="7" strokeWidth="5" width={width - 5} x="2.5" y="2.5" />
+    <rect height={height - 17} rx="3" strokeWidth="1.5" width={width - 17} x="8.5" y="8.5" />
+  </>
+);
+
 const WordArt = ({ word }: { word: string }) => {
   const { width, height, capHeight, capTop, lettering } = wordFrame(word);
   return (
     <>
-      <rect height={height - 5} rx="7" strokeWidth="5" width={width - 5} x="2.5" y="2.5" />
-      <rect height={height - 17} rx="3" strokeWidth="1.5" width={width - 17} x="8.5" y="8.5" />
+      <WordBorder height={height} width={width} />
       {lettering === null ? (
         <text
           className="font-sans font-bold"
@@ -187,6 +193,23 @@ const WordArt = ({ word }: { word: string }) => {
     </>
   );
 };
+
+const BLANK_WIDTH = 132;
+const BLANK_HEIGHT = 60;
+
+/** The frame of a word not written yet. */
+export const BlankStamp = ({ color, height }: { color: string; height: number }) => (
+  <svg
+    aria-hidden
+    className="opacity-25"
+    fill="none"
+    height={height}
+    stroke={inkColor(color)}
+    viewBox={`0 0 ${BLANK_WIDTH} ${BLANK_HEIGHT}`}
+  >
+    <WordBorder height={BLANK_HEIGHT} width={BLANK_WIDTH} />
+  </svg>
+);
 
 const useStampName = (stamp: Stamp): string => {
   const { t, i18n } = useTranslation();

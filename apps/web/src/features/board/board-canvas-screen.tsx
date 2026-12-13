@@ -10,6 +10,7 @@ import {
 } from '@moodynote/board-doc';
 import {
   hasWorkspaceRole,
+  newElementId,
   type Asset,
   type TrashedCard,
   type Board,
@@ -116,6 +117,7 @@ import {
   addShape,
   defaultSize,
   isShapeTool,
+  toolOnBoard,
   isStrokeTool,
   isShapeUnder,
   isStrokeUnder,
@@ -186,6 +188,7 @@ import { LaserLayer } from './canvas/laser-layer';
 import {
   PLACEMENT_SIZE,
   PlacementGhost,
+  StampGhost,
   UnchosenPlacement,
   type FileChoiceKind,
 } from './canvas/placement-ghost';
@@ -432,7 +435,8 @@ export const BoardCanvasScreen = () => {
   );
   const [tool, setTool] = useState<CanvasTool>('select');
   const [stampPad, setStampPad] = useState(loadStampPad);
-  const stampFrom = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const stampPanel = useRef<HTMLDivElement>(null);
+  const nextStampId = useRef(newElementId());
   const [watchedVideoId, setWatchedVideoId] = useState<ElementId | null>(null);
   const [ink, setInk] = useState<Record<StrokeTool | 'shape', { color: string; size: number }>>({
     pen: { color: DEFAULT_INK_COLOR, size: defaultSize('pen') },
@@ -587,8 +591,9 @@ export const BoardCanvasScreen = () => {
 
   const chooseTool = (next: CanvasTool) => {
     setTool(next);
-    if (next !== 'select') clearSelection();
+    if (toolOnBoard(next) !== 'select') clearSelection();
   };
+  const boardTool = toolOnBoard(tool);
 
   const inkKey = isStrokeTool(tool) ? tool : isShapeTool(tool) ? 'shape' : null;
   const toolInk = inkKey === null ? ink.pen : ink[inkKey];
@@ -978,21 +983,33 @@ export const BoardCanvasScreen = () => {
     setEditingElementId(null);
   };
 
-  const stamp = (screenPoint: Point) => {
-    const at = boardPoint(screenPoint);
+  const canStampLand = (point: Point): boolean => {
+    const panel = stampPanel.current?.getBoundingClientRect();
+    return isPointOverCanvas(point) && (panel === undefined || !isOverCanvas(panel, point));
+  };
+
+  const placeStamp = (held: StampPad['held'], drop: Point | null) => {
+    const stamp = stampOf(stampPad, held, new Date());
+    const { width, height } = stampSize(stamp);
     const targetDoc = doc;
-    if (targetDoc === null || at === null || readOnly) return;
+    if (targetDoc === null || readOnly || (drop !== null && !canStampLand(drop))) return;
+    const at = landingCorner(drop, width, height);
+    if (at === null) return;
 
     endStep();
-    const pressed = stampOf(stampPad, stampPad.held, new Date());
-    const size = stampSize(pressed);
-    const corner = snapPoint({ x: at.x - size.width / 2, y: at.y - size.height / 2 });
+    const id = nextStampId.current;
+    nextStampId.current = newElementId();
     targetDoc.transact(() => {
-      const id = addStamp(targetDoc, corner, pressed);
+      addStamp(targetDoc, at, stamp, id);
       const board = placeChildren(readElements(targetDoc));
       const stamped = board.find((element) => element.id === id);
       if (stamped !== undefined) settleDrop(targetDoc, board, [stamped]);
     });
+    setSelection([id]);
+    setEditingElementId(null);
+    // The keys belong to the board after a drag: Space pans, and would press the tile again.
+    if (drop !== null && document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
   };
 
   const startBoard = (drop: Point | null) => {
@@ -1273,7 +1290,7 @@ export const BoardCanvasScreen = () => {
   });
 
   useTouchGestures(surface, {
-    toolInHand: () => tool !== 'select',
+    toolInHand: () => boardTool !== 'select',
     isSelected: (id) => selection.includes(id),
     select: (id) => select(id, false),
     clearSelection,
@@ -1571,6 +1588,7 @@ export const BoardCanvasScreen = () => {
     setEditingElementId(null);
   };
   const swatchDrag = useDragToPlace(createSwatch);
+  const stampDrag = useDragToPlace((drop) => placeStamp(stampPad.held, drop));
 
   const chooseFileFor = (kind: FileChoiceKind) => (drop: Point | null) => {
     const { width, height } = PLACEMENT_SIZE[kind];
@@ -1965,14 +1983,14 @@ export const BoardCanvasScreen = () => {
               ? 'cursor-grabbing'
               : panReady
                 ? 'cursor-grab'
-                : tool === 'select'
+                : boardTool === 'select'
                   ? 'cursor-default'
                   : 'cursor-crosshair',
           )}
           data-tool={tool}
           data-saving={String(isSaving)}
           onContextMenu={(event) => {
-            if (tool === 'select') return;
+            if (boardTool === 'select') return;
             event.preventDefault();
             if (!drawing.isActive() && !connector.isActive() && !laser.isActive())
               chooseTool('select');
@@ -2024,18 +2042,12 @@ export const BoardCanvasScreen = () => {
               return;
             }
 
-            if (tool !== 'select') {
+            if (boardTool !== 'select') {
               if (event.button !== 0) return;
               event.currentTarget.setPointerCapture(event.pointerId);
               if (tool === 'arrow') connector.start(event);
               else if (tool === 'laser') laser.start(event);
-              else if (tool === 'sticker') {
-                // A second finger makes a pinch, which stamps nothing.
-                stampFrom.current =
-                  stampFrom.current === null
-                    ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
-                    : null;
-              } else drawing.start(event);
+              else drawing.start(event);
               return;
             }
 
@@ -2051,14 +2063,6 @@ export const BoardCanvasScreen = () => {
             });
           }}
           onPointerUp={(event) => {
-            const press = stampFrom.current;
-            if (press !== null && press.pointerId === event.pointerId) {
-              stampFrom.current = null;
-              const distanceMoved =
-                Math.abs(event.clientX - press.x) + Math.abs(event.clientY - press.y);
-              if (distanceMoved < DRAG_THRESHOLD_PX) stamp({ x: press.x, y: press.y });
-              return;
-            }
             if (connector.isActive()) {
               connector.finish();
               return;
@@ -2082,7 +2086,6 @@ export const BoardCanvasScreen = () => {
             if (caughtIds !== null) setSelection(selectedWith(caughtIds));
           }}
           onPointerCancel={() => {
-            stampFrom.current = null;
             connector.cancel();
             laser.cancel();
             drawing.cancel();
@@ -2112,7 +2115,7 @@ export const BoardCanvasScreen = () => {
                 .filter((element) => element.id !== connector.aiming?.reaimedId)
                 .map((element) => (
                   <ElementView
-                    boardTakesPress={panReady || tool !== 'select'}
+                    boardTakesPress={panReady || boardTool !== 'select'}
                     doc={shownDoc}
                     editing={element.id === editingElementId}
                     element={element}
@@ -2701,7 +2704,10 @@ export const BoardCanvasScreen = () => {
               imagePicker={imagePicker}
               onTool={chooseTool}
               onUndo={undo}
+              stampDrag={stampDrag.handlers}
               stampPad={stampPad}
+              stampPanel={stampPanel}
+              onStamp={(held) => placeStamp(held, null)}
               tool={tool}
               pendingUploadCount={upload.pendingCount}
             />
@@ -2802,6 +2808,15 @@ export const BoardCanvasScreen = () => {
                 scale={viewport.scale}
               />
             ),
+        )}
+        {stampDrag.point !== null && (
+          <StampGhost
+            isOverCanvas={canStampLand(stampDrag.point)}
+            point={stampDrag.point}
+            scale={viewport.scale}
+            seed={nextStampId.current}
+            stamp={stampOf(stampPad, stampPad.held, new Date())}
+          />
         )}
       </div>
     </MentionDirectoryProvider>
@@ -2945,6 +2960,9 @@ const Toolbar = ({
   onSize,
   onArrowStyle,
   stampPad,
+  stampPanel,
+  stampDrag,
+  onStamp,
   onStampPad,
   swatch,
   imagePicker,
@@ -2972,6 +2990,9 @@ const Toolbar = ({
   onSize: (size: number) => void;
   onArrowStyle: (patch: Partial<ArrowStyle>) => void;
   stampPad: StampPad;
+  stampPanel: RefObject<HTMLDivElement | null>;
+  stampDrag: PlacementHandlers;
+  onStamp: (held: StampPad['held']) => void;
   onStampPad: (pad: StampPad) => void;
   imagePicker: RefObject<HTMLInputElement | null>;
   filePicker: RefObject<HTMLInputElement | null>;
@@ -2992,7 +3013,15 @@ const Toolbar = ({
         tool={tool}
       />
 
-      {tool === 'sticker' && <StickerSettings onPad={onStampPad} pad={stampPad} />}
+      {tool === 'sticker' && (
+        <StickerSettings
+          drag={stampDrag}
+          onPad={onStampPad}
+          onPlace={onStamp}
+          pad={stampPad}
+          ref={stampPanel}
+        />
+      )}
 
       {tool === 'arrow' && (
         <div className="pointer-events-auto rounded-panel bg-surface p-1.5 shadow-floating">
