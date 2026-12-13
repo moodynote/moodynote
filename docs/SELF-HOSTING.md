@@ -13,24 +13,10 @@ which converts videos; and Postgres, Redis and SiLo, the object storage.
   has the lines for Caddy, nginx and Traefik.
 - Disk for what people put on their boards: pictures, files up to 50 MB, videos up to 1 GB.
 
-## Which compose file
-
-| File                                  | For                                                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `infra/docker-compose.standalone.yml` | Everything in the box: Postgres, Redis and SiLo, the object storage                                           |
-| `infra/docker-compose.minimal.yml`    | The same, made to give way: delete the Postgres, Redis or storage service and point its variables at your own |
-
-The rest of this guide uses the standalone file. With the minimal one:
-
-- `PUBLIC_URL`, the whole address with `https://`, takes the place of `APP_DOMAIN`.
-- `DATABASE_URL`, `REDIS_URL`, and `S3_ENDPOINT`, `S3_REGION` and `S3_BUCKET` name what you bring.
-  `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` are then the keys of your store.
-- A database or a Redis you delete from the file leaves its `x-depends-on-data` block too.
-
 ## Installing
 
-1. **Copy the compose file and `.env.example`** to a directory of their own on the host, and
-   `.env.example` to `.env` beside them.
+1. **Copy `infra/docker-compose.standalone.yml` and `.env.example`** to a directory of their own on
+   the host, and `.env.example` to `.env` beside them.
 
 2. **Fill in `.env`.** Every variable is checked when the services start, and one that is missing
    stops them with its name. The ones to set:

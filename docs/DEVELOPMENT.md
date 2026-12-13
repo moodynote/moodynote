@@ -160,14 +160,13 @@ capture, which jsdom does not implement.
 
 ## The compose files
 
-| File                                  | For                                                      | Images                 |
-| ------------------------------------- | -------------------------------------------------------- | ---------------------- |
-| `infra/docker-compose.dev.yml`        | Work from source, and CI                                 | The three stores alone |
-| `infra/docker-compose.standalone.yml` | An instance, everything included                         | Published ones         |
-| `infra/docker-compose.minimal.yml`    | An instance beside a database or a storage already there | Published ones         |
+| File                                  | For                              | Images                 |
+| ------------------------------------- | -------------------------------- | ---------------------- |
+| `infra/docker-compose.dev.yml`        | Work from source, and CI         | The three stores alone |
+| `infra/docker-compose.standalone.yml` | An instance, everything included | Published ones         |
 
-The two files for an instance never carry a `build:` context: a host that runs Moodynote pulls
-images, it does not compile the repository. [`SELF-HOSTING.md`](SELF-HOSTING.md) describes them.
+The file for an instance never carries a `build:` context: a host that runs Moodynote pulls images,
+it does not compile the repository. [`SELF-HOSTING.md`](SELF-HOSTING.md) describes it.
 
 ## The images
 
