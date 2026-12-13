@@ -269,9 +269,9 @@ fix(api): filter soft-deleted rows from workspace board listing
 chore(infra): prune turbo context in api dockerfile
 ```
 
-One commit for one change. The body is optional and says why, never what: the diff shows what
-changed. Bullets only when the commit holds several independent changes, one line each and four
-at most; more than four is a commit to split.
+One commit for one change. The body is optional and short: it says why, and what is different for
+whoever uses the code. The diff shows how. Several points make a list, with a hyphen each and no
+full stop at the end; a long list is a commit to split.
 
 Branches are cut from `develop` and come back to it through a pull request. `main` takes a merge
 at each release. Every package carries the same version, so an instance has one number.
