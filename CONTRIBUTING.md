@@ -1,7 +1,8 @@
 # Contributing to Moodynote
 
 Moodynote is free software under the [AGPL-3.0](LICENSE), and it takes contributions of every
-size: a bug report, a fix, a feature, a page of documentation.
+size: a bug report, a fix, a feature, a page of documentation. Whoever takes part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## Where things go
 
@@ -10,6 +11,8 @@ size: a bug report, a fix, a feature, a page of documentation.
 - **An idea or a question** starts as a discussion.
 - **A vulnerability** goes in neither: [`SECURITY.md`](SECURITY.md) says how to report it in
   private.
+- **Someone's behavior** goes in private too: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md#enforcement)
+  says where.
 - **A change of some size** is worth a word first, in an issue or a discussion, before you write
   it.
 
