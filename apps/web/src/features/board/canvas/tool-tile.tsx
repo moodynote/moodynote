@@ -46,7 +46,7 @@ export const Tile = ({
       aria-label={title}
       aria-pressed={selected}
       className={cn(
-        'flex h-12 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-tool',
+        'group relative flex h-12 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-tool',
         'text-foreground-muted transition-colors hover:bg-surface-muted hover:text-foreground',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         'disabled:pointer-events-none disabled:opacity-50',
@@ -60,6 +60,18 @@ export const Tile = ({
       {...props}
     >
       {glyph}
+      {keyCap !== undefined && (
+        <span
+          aria-hidden
+          className={cn(
+            'absolute right-1.5 top-1.5 text-[10px] leading-none transition-opacity',
+            'group-hover:opacity-100 [@media(pointer:coarse)]:hidden',
+            selected !== true && 'opacity-60',
+          )}
+        >
+          {keyCap}
+        </span>
+      )}
       <span className="text-[11px] leading-none tracking-tight">{label}</span>
     </button>
   );

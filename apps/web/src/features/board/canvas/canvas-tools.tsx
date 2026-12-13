@@ -108,20 +108,25 @@ export const CanvasTools = ({
 
   return (
     <>
-      {(offeredEntries ?? TOOLBAR_ENTRIES).map((option) =>
-        isGroup(option) ? (
-          <Tile
-            glyph={
-              <Glyph>
-                {TOOL_GLYPH[heldGroup === option ? (tool as ModalTool) : lastToolOfGroup[option]]}
-              </Glyph>
-            }
-            key={option}
-            label={t(`canvas.group.${option}`)}
-            onClick={() => onTool(heldGroup === option ? 'select' : lastToolOfGroup[option])}
-            selected={heldGroup === option}
-          />
-        ) : (
+      {(offeredEntries ?? TOOLBAR_ENTRIES).map((option) => {
+        if (isGroup(option)) {
+          const shown = heldGroup === option ? (tool as ModalTool) : lastToolOfGroup[option];
+          return (
+            <Tile
+              glyph={<Glyph>{TOOL_GLYPH[shown]}</Glyph>}
+              hint={t('tile.shortcut', {
+                name: t(`canvas.tool.${shown}`),
+                key: TOOL_KEYS[shown].toUpperCase(),
+              })}
+              key={option}
+              label={t(`canvas.group.${option}`)}
+              onClick={() => onTool(heldGroup === option ? 'select' : shown)}
+              selected={heldGroup === option}
+              shortcut={TOOL_KEYS[shown]}
+            />
+          );
+        }
+        return (
           <Tile
             glyph={<Glyph>{TOOL_GLYPH[option]}</Glyph>}
             key={option}
@@ -130,8 +135,8 @@ export const CanvasTools = ({
             selected={tool === option}
             shortcut={TOOL_KEYS[option]}
           />
-        ),
-      )}
+        );
+      })}
     </>
   );
 };

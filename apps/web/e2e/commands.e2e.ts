@@ -95,6 +95,18 @@ test.describe('commands', () => {
     await page.keyboard.press('Delete');
     await expect(note).toHaveCount(0);
 
+    const draw = page.getByRole('button', { name: 'Draw' });
+    for (const [key, title] of [
+      ['m', 'Marker · M'],
+      ['p', 'Pen · P'],
+    ] as const) {
+      await page.keyboard.press(key);
+      await page.keyboard.press('Escape');
+      await expect(draw).toHaveAttribute('aria-pressed', 'false');
+      await expect(draw).toHaveAttribute('title', title);
+      await expect(draw.getByText(key.toUpperCase(), { exact: true })).toBeVisible();
+    }
+
     const shortcutList = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await page.keyboard.press('?');
     await expect(shortcutList).toBeVisible();
