@@ -22,6 +22,16 @@ const CADDY_URL = `https://${HOSTNAME}`;
 const NGINX_PORT = 8081;
 const NGINX_URL = `http://${HOSTNAME}:${NGINX_PORT}`;
 
+// The database, the Redis and the storage of someone who has them already: the same three, in a
+// project of their own, reached through the address of this machine.
+const OWN_PROJECT = 'own-services';
+const OWN_PORTS_FILE = 'own-ports.yml';
+const OWN_PORTS = `services:
+  postgres: { ports: ['5432:5432'] }
+  redis: { ports: ['6379:6379'] }
+  storage: { ports: ['9000:9000'] }
+`;
+
 const ACCOUNT = { email: 'ada@example.com', password: randomBytes(16).toString('hex') };
 const BOARD_TITLE = 'Spring launch';
 const LARGEST_FILE_BYTES = 50 * 1024 * 1024;
@@ -105,7 +115,7 @@ const requireNoInstance = () => {
 const setVariable = (directory, name, value) => {
   const path = join(directory, '.env');
   const environment = readFileSync(path, 'utf8');
-  const line = new RegExp(`^${name}=.*$`, 'm');
+  const line = new RegExp(`^(?:# )?${name}=.*$`, 'm');
   if (!line.test(environment)) throw new Error(`.env.example has no ${name}.`);
   writeFileSync(
     path,
@@ -135,6 +145,27 @@ const install = (revision, images) => {
   run(takeFromGuide('Installing', 'sh'), { cwd: directory });
   waitUntilHealthy(directory);
   return directory;
+};
+
+const startOwnServices = (directory) => {
+  writeFileSync(join(directory, OWN_PORTS_FILE), OWN_PORTS);
+  const compose = `docker compose -p ${OWN_PROJECT} -f ${COMPOSE_FILE} -f ${OWN_PORTS_FILE}`;
+  run(`${compose} up -d --wait --wait-timeout 180 postgres redis storage`, { cwd: directory });
+};
+
+const installOnOwnServices = (images) => {
+  const directory = prepareDirectory('HEAD', images);
+  startOwnServices(directory);
+
+  const host = run('hostname -I').trim().split(' ')[0];
+  const password = run("grep '^POSTGRES_PASSWORD=' .env", { cwd: directory }).trim().split('=')[1];
+  setVariable(directory, 'DATABASE_URL', `postgres://moodynote:${password}@${host}:5432/moodynote`);
+  setVariable(directory, 'REDIS_URL', `redis://${host}:6379`);
+  setVariable(directory, 'S3_ENDPOINT', `http://${host}:9000`);
+  setVariable(directory, 'S3_BUCKET', 'own-bucket');
+  waitUntilHealthy(directory);
+  // With the bundled three stopped, whatever answers comes from the others.
+  run('docker compose -p moodynote stop postgres redis storage');
 };
 
 const readCaddyRootCertificate = async () => {
@@ -343,6 +374,14 @@ const followGuide = async ({ images, version, from }) => {
 
   await step('Stop with someone connected', requireCleanStop);
   run('docker compose -p moodynote down --volumes');
+
+  await step('Use services of your own', async () => {
+    installOnOwnServices(images);
+    await requireInstanceIntact(await completeFirstRun());
+  });
+  run('docker compose -p moodynote down --volumes');
+  run(`docker compose -p ${OWN_PROJECT} down --volumes`);
+
   const olderDirectory = await step(`Install ${from}`, () => install(`v${from}`, from));
   const olderInstance = await step(`First run of ${from}`, completeFirstRun);
   await step(`Upgrade ${from}`, async () => {

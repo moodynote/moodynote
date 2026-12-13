@@ -69,6 +69,22 @@ The rest of this guide uses the standalone file. With the minimal one:
    account, which administers it, then for a first workspace. From then on the first-run screen is
    gone for good.
 
+### With a database, a Redis or a storage of your own
+
+Set its address in `.env` before the first start, and the stack uses it in place of its own:
+
+| Variable                                | What                                                                                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                          | `postgres://user:password@host:5432/moodynote`. The stack brings Postgres 17                                                                        |
+| `REDIS_URL`                             | `redis://host:6379`. The stack brings Redis 7                                                                                                       |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET` | An S3-compatible storage, with its keys in `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`. A bucket that is not there is created, if the keys allow it |
+
+The address is the one the containers reach: `localhost` is the container itself. The service it
+replaces keeps running, empty. To leave it out, delete it from the compose file, with the lines that
+wait for it under `x-depends-on-data` or, for the storage, under the API's `depends_on`. With
+Postgres and Redis both gone that block is empty, and Compose refuses it: delete it too, with the
+lines that name it and any `depends_on` left with nothing in it.
+
 ## The reverse proxy
 
 Forward one hostname to the API, which serves the whole app, and compress there too.
@@ -142,6 +158,9 @@ docker compose -f docker-compose.standalone.yml start
 ```
 
 Keep the two archives and `.env` somewhere other than the host.
+
+The commands copy the database and the storage the stack brings. One of your own is not in the
+archives: copy it with its own tools, while the stack is stopped.
 
 ### Restoring
 
