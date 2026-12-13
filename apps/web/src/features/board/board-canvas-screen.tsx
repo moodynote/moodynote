@@ -273,7 +273,7 @@ import { savePicture, useBoardExport } from '../export/export-menu';
 import { useSaveTemplate } from '../templates/use-templates';
 import { showToast } from '../../shell/toast';
 import { useCommands, type Command } from '../commands/commands';
-import { KEYS } from '../commands/keys';
+import { KEYS, isApple, keysText } from '../commands/keys';
 import { exportRegion, frameContents } from '../export/region';
 import { drawBoard } from '../export/snapshot';
 import { useBoardPictures } from '../export/use-board-pictures';
@@ -3131,12 +3131,14 @@ const Toolbar = ({
         <Tile
           disabled={!canUndo}
           glyph={HISTORY_GLYPH.undo}
+          hint={t('tile.shortcut', { name: t('canvas.undo'), key: keysText(KEYS.undo, isApple()) })}
           label={t('canvas.undo')}
           onClick={onUndo}
         />
         <Tile
           disabled={!canRedo}
           glyph={HISTORY_GLYPH.redo}
+          hint={t('tile.shortcut', { name: t('canvas.redo'), key: keysText(KEYS.redo, isApple()) })}
           label={t('canvas.redo')}
           onClick={onRedo}
         />
