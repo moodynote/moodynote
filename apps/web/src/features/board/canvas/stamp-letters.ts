@@ -184,3 +184,27 @@ export const wordFrame = (word: string): WordFrame => {
     lettering,
   };
 };
+
+/** Where the caret stands in the frame of the word, with the text up to the index before it. */
+export const caretAt = (word: string, index: number): number => {
+  const { width, capHeight, lettering } = wordFrame(word);
+  const before = word.slice(0, index);
+  if (lettering === null) return WORD_FRAME_MARGIN + graphemeCount(before) * UNDRAWN_LETTER_WIDTH;
+
+  const scale = capHeight / CAP_HEIGHT;
+  const start = (width - lettering.width * scale) / 2;
+  const written = letteringOf(before)?.width ?? 0;
+  if (written === 0) return start - (LETTER_GAP / 2) * scale;
+  const spaces = before.length - before.trimEnd().length;
+  return start + (written + spaces * SPACE_WIDTH + LETTER_GAP / 2) * scale;
+};
+
+export const caretIndexAt = (word: string, x: number): number => {
+  const distanceTo = (index: number) => Math.abs(caretAt(word, index) - x);
+  let nearest = 0;
+  // The last of equals, which is never in the middle of a letter written with two codes.
+  for (let index = 1; index <= word.length; index += 1) {
+    if (distanceTo(index) <= distanceTo(nearest)) nearest = index;
+  }
+  return nearest;
+};

@@ -1,23 +1,13 @@
-import { STAMP_WORD_MAX_LENGTH } from '@moodynote/shared-types';
-import { Button, TextField, cn, inkColor } from '@moodynote/ui';
-import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type Ref } from 'react';
+import { Button, inkColor } from '@moodynote/ui';
+import type { KeyboardEvent, MouseEvent, PointerEvent, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InkSwatches } from './ink-swatches';
-import { BlankStamp, StampView } from './stamp-view';
-import {
-  STAMP_TILES,
-  inkFor,
-  stampOf,
-  stampSize,
-  withInk,
-  withWord,
-  type StampPad,
-} from './stickers';
+import { StampField } from './stamp-field';
+import { StampView } from './stamp-view';
+import { STAMP_TILES, inkFor, stampOf, withInk, withWord, type StampPad } from './stickers';
 import type { PlacementHandlers } from './use-drag-to-place';
 
 const TILE_STAMP_HEIGHT = 32;
-const WORD_STAMP_HEIGHT = 44;
-const WORD_STAMP_MAX_WIDTH = 236;
 
 /** Dark under an ink too light for the panel, transparent under any other. */
 const groundFor = (ink: string): string =>
@@ -38,11 +28,7 @@ export const StickerSettings = ({
   ref?: Ref<HTMLDivElement>;
 }) => {
   const { t } = useTranslation();
-  const field = useRef<HTMLInputElement>(null);
   const now = new Date();
-  const hasWord = pad.word.trim() !== '';
-  const word = stampOf(pad, 'word', now);
-  const wordSize = stampSize(word);
 
   const grip = (held: StampPad['held']) => ({
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -52,11 +38,6 @@ export const StickerSettings = ({
     onPointerMove: drag.onPointerMove,
     onPointerUp: drag.onPointerUp,
     onPointerCancel: drag.onPointerCancel,
-    // A click chooses the stamp whose ink is changed. The keyboard, whose click has a detail of 0,
-    // cannot drag, so it places.
-    onClick: (event: MouseEvent) => {
-      if (event.detail === 0) onPlace(held);
-    },
     // Enter held down clicks again and again.
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (event.key === 'Enter' && event.repeat) event.preventDefault();
@@ -86,6 +67,11 @@ export const StickerSettings = ({
             aria-pressed={tile === pad.held}
             className="cursor-grab touch-none active:cursor-grabbing"
             key={tile}
+            // A click chooses the stamp whose ink is changed. The keyboard, whose click has a detail
+            // of 0, cannot drag, so it places.
+            onClick={(event: MouseEvent) => {
+              if (event.detail === 0) onPlace(tile);
+            }}
             selected={tile === pad.held}
             size="icon"
             title={t(`sticker.stamp.${tile}`)}
@@ -101,51 +87,14 @@ export const StickerSettings = ({
         ))}
       </div>
       <span aria-hidden className="h-px bg-border" />
-      {hasWord ? (
-        <button
-          {...grip('word')}
-          aria-pressed={pad.held === 'word'}
-          className={cn(
-            'grid h-16 cursor-grab touch-none place-items-center rounded-tool transition-colors active:cursor-grabbing',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-            pad.held === 'word' ? 'bg-accent/15' : 'hover:bg-surface-muted',
-          )}
-          type="button"
-        >
-          <span className="rounded-item p-1" style={{ background: groundFor(inkFor(pad, 'word')) }}>
-            <StampView
-              height={Math.min(
-                WORD_STAMP_HEIGHT,
-                (WORD_STAMP_MAX_WIDTH * wordSize.height) / wordSize.width,
-              )}
-              seed="word"
-              stamp={word}
-            />
-          </span>
-        </button>
-      ) : (
-        <div
-          className="grid h-16 cursor-text place-items-center"
-          onClick={() => field.current?.focus()}
-        >
-          <BlankStamp color={inkFor(pad, 'word')} height={WORD_STAMP_HEIGHT} />
-        </div>
-      )}
-      <TextField
-        className="h-8 w-full px-3 text-sm"
-        hideLabel
-        label={t('sticker.word')}
-        maxLength={STAMP_WORD_MAX_LENGTH}
-        onChange={(event) => onPad(withWord(pad, event.target.value))}
-        onFocus={() => {
-          if (hasWord) onPad({ ...pad, held: 'word' });
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') event.currentTarget.blur();
-        }}
-        placeholder={t('sticker.word')}
-        ref={field}
-        value={pad.word}
+      <StampField
+        color={inkFor(pad, 'word')}
+        grip={grip('word')}
+        ground={groundFor(inkFor(pad, 'word'))}
+        onHold={() => onPad({ ...pad, held: 'word' })}
+        onPlace={() => onPlace('word')}
+        onWrite={(word) => onPad(withWord(pad, word))}
+        word={pad.word}
       />
     </div>
   );

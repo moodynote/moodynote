@@ -98,11 +98,11 @@ describe('the stamp pad', () => {
     expect(inkFor(pad, 'yes')).toBe(inkFor(FIRST_STAMP_PAD, 'yes'));
   });
 
-  it('takes up the word while one is typed, and puts it down once it is cleared', () => {
+  it('takes up the word while one is typed, and keeps it once it is cleared', () => {
     const typed = withWord(FIRST_STAMP_PAD, ' Final ');
     expect(typed.held).toBe('word');
     expect(stampOf(typed, typed.held, NOW)).toMatchObject({ word: 'Final' });
-    expect(withWord(typed, '  ').held).toBe(FIRST_STAMP_PAD.held);
+    expect(withWord(typed, '').held).toBe('word');
   });
 
   it('cuts a word at what a stamp may hold', () => {

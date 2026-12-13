@@ -960,6 +960,42 @@ test.describe('the canvas', () => {
     await waitUntilSaved(page);
   });
 
+  test('writes a word in the stamp that prints it', async ({ page }) => {
+    await openCanvas(page);
+    const stickers = page.locator('[data-element-type="sticker"]');
+
+    await page.getByRole('button', { name: 'Stamp' }).click();
+    const panel = page.getByRole('group', { name: 'Stamps' });
+    const field = panel.getByRole('textbox', { name: 'Text' });
+    await field.fill('');
+    await field.blur();
+    const box = await panel.boundingBox();
+    if (box === null) throw new Error('the panel is not laid out');
+    await page.mouse.click(box.x + 20, box.y + box.height - 28);
+    await expect(field).toBeFocused();
+    await page.keyboard.type('Finals');
+    await page.keyboard.press('Backspace');
+
+    const stamp = panel.getByRole('button', { name: /fin/i });
+    await stamp.click();
+    await expect(field).toBeFocused();
+    await page.keyboard.type('-');
+    await expect(field).toHaveValue(/^\w+-\w+$/);
+    await stamp.dblclick();
+    await page.keyboard.type('Fine');
+    await expect(field).toHaveValue('Fine');
+
+    await page.keyboard.press('Enter');
+    await expect(stamp).toBeFocused();
+    await expect(stickers).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(stickers.getByRole('img', { name: 'Fine' })).toBeVisible();
+
+    await page.keyboard.press('Control+z');
+    await expect(stickers).toHaveCount(0);
+    await waitUntilSaved(page);
+  });
+
   test('drags a stamp out of its panel, and none by a click', async ({ page }) => {
     await openCanvas(page);
     const box = await surfaceBox(page);

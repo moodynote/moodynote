@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { letteringOf, wordFrame } from './stamp-letters';
+import { caretAt, caretIndexAt, letteringOf, wordFrame } from './stamp-letters';
 
 describe('letteringOf', () => {
   it('draws every letter and digit, whatever the case', () => {
@@ -37,5 +37,30 @@ describe('wordFrame', () => {
 
   it('lowers the capitals under an accent', () => {
     expect(wordFrame('però').capHeight).toBeLessThan(wordFrame('pero').capHeight);
+  });
+});
+
+describe('the caret', () => {
+  it('moves on with every letter, accent and space, inside the frame', () => {
+    for (const word of ['Top pick', 'però', 'готово']) {
+      const stops = Array.from({ length: word.length + 1 }, (_, index) => caretAt(word, index));
+      expect(stops).toEqual([...new Set(stops)].sort((a, b) => a - b));
+      expect(stops[0]).toBeGreaterThan(0);
+      expect(stops.at(-1)).toBeLessThan(wordFrame(word).width);
+    }
+  });
+
+  it('is found again from where it stands', () => {
+    const word = 'Top pick';
+    for (let index = 0; index <= word.length; index += 1) {
+      expect(caretIndexAt(word, caretAt(word, index))).toBe(index);
+    }
+    expect(caretIndexAt(word, -100)).toBe(0);
+    expect(caretIndexAt(word, 10_000)).toBe(word.length);
+  });
+
+  it('never stands in the middle of a letter written with two codes', () => {
+    expect(caretIndexAt('🔥', caretAt('🔥', 2))).toBe(2);
+    expect(caretIndexAt('🔥', caretAt('🔥', 1))).toBe(2);
   });
 });

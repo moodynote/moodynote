@@ -196,6 +196,16 @@ body {
   animation: comment-badge-hop 560ms ease-in-out;
 }
 
+@keyframes stamp-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.stamp-caret {
+  animation: stamp-caret 1.1s step-end infinite;
+}
+
 /* --tilt is set on each card. */
 @keyframes card-settle {
   from {

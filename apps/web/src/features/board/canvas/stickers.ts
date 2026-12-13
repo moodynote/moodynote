@@ -110,8 +110,7 @@ export const withInk = (pad: StampPad, hex: string): StampPad => ({
 });
 
 export const withWord = (pad: StampPad, typed: string): StampPad => {
-  const word = typed.slice(0, STAMP_WORD_MAX_LENGTH);
-  return { ...pad, word, held: word.trim() === '' ? FIRST_STAMP_PAD.held : 'word' };
+  return { ...pad, word: typed.slice(0, STAMP_WORD_MAX_LENGTH), held: 'word' };
 };
 
 const dayOf = (now: Date): string =>
