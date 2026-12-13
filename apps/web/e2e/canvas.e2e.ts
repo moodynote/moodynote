@@ -945,13 +945,13 @@ test.describe('the canvas', () => {
     await waitUntilSaved(page);
   });
 
-  test('drags a sticker out of its panel, and none by a click', async ({ page }) => {
+  test('drags a stamp out of its panel, and none by a click', async ({ page }) => {
     await openCanvas(page);
     const box = await surfaceBox(page);
     const stickers = page.locator('[data-element-type="sticker"]');
 
-    await page.getByRole('button', { name: 'Sticker' }).click();
-    const panel = page.getByRole('group', { name: 'Stickers' });
+    await page.getByRole('button', { name: 'Stamp' }).click();
+    const panel = page.getByRole('group', { name: 'Stamps' });
     const love = panel.getByRole('button', { name: 'Love' });
     await love.click();
     await expect(love).toHaveAttribute('aria-pressed', 'true');

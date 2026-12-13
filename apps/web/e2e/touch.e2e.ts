@@ -96,14 +96,14 @@ test.describe('a finger on the board', () => {
     await page.getByTitle('Back to 100%').click();
   });
 
-  test('drags a sticker out of its panel, rotates it and resizes it', async ({ page }) => {
+  test('drags a stamp out of its panel, rotates it and resizes it', async ({ page }) => {
     await openCanvas(page);
     const cdp = await page.context().newCDPSession(page);
     const surface = await page.locator('.canvas-surface').boundingBox();
     if (surface === null) throw new Error('the canvas surface is not laid out');
 
-    await page.getByRole('button', { name: 'Sticker' }).click();
-    const love = page.getByRole('group', { name: 'Stickers' }).getByRole('button', {
+    await page.getByRole('button', { name: 'Stamp' }).click();
+    const love = page.getByRole('group', { name: 'Stamps' }).getByRole('button', {
       name: 'Love',
     });
     await slide(cdp, page, await centreOf(love), { x: surface.x + 300, y: surface.y + 200 });

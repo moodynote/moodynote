@@ -301,7 +301,7 @@
       "rectangle": "Rectangle",
       "ellipse": "Ellipse",
       "line": "Line",
-      "sticker": "Sticker",
+      "sticker": "Stamp",
       "eraser": "Eraser",
       "laser": "Laser"
     },
@@ -488,7 +488,7 @@
     "arrow": "Connector",
     "frame": "Frame",
     "color_swatch": "Colours",
-    "sticker": "Sticker"
+    "sticker": "Stamp"
   },
   "search": {
     "open": "Search",
@@ -572,7 +572,7 @@
     "copied": "Copied"
   },
   "sticker": {
-    "panel": "Stickers",
+    "panel": "Stamps",
     "ink": "Ink",
     "word": "Text",
     "stamp": {

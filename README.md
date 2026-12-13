@@ -21,7 +21,7 @@ Moodynote is in development, and 0.5.0 is its first public version. The
 ## What it does
 
 - A board is an infinite canvas of cards: notes, images, videos, links, files, colour swatches,
-  stickers, frames and other boards.
+  stamps, frames and other boards.
 - You draw on it with a pen, a marker and a highlighter, and add shapes and connectors.
 - People on a board see each other's cursors, follow one another and point with a laser.
 - Comments and mentions come with notifications.
