@@ -11,6 +11,8 @@ const isRealtimePath = (url: string | undefined): boolean =>
 export const realtimePass = (realtimeUrl: string) => {
   const { hostname, port } = new URL(realtimeUrl);
   const targetPort = Number(port === '' ? 80 : port);
+  const openSockets = new Set<Duplex>();
+  let isStopped = false;
 
   const requests = (request: Request, response: Response, next: NextFunction): void => {
     if (!isRealtimePath(request.originalUrl)) {
@@ -38,7 +40,7 @@ export const realtimePass = (realtimeUrl: string) => {
   };
 
   const upgrade = (request: IncomingMessage, socket: Duplex, head: Buffer): void => {
-    if (!isRealtimePath(request.url)) {
+    if (isStopped || !isRealtimePath(request.url)) {
       socket.destroy();
       return;
     }
@@ -54,7 +56,9 @@ export const realtimePass = (realtimeUrl: string) => {
       upstream.pipe(socket);
       socket.pipe(upstream);
     });
+    openSockets.add(socket);
     const close = () => {
+      openSockets.delete(socket);
       upstream.destroy();
       socket.destroy();
     };
@@ -66,7 +70,13 @@ export const realtimePass = (realtimeUrl: string) => {
     socket.on('end', () => socket.end());
   };
 
-  return { requests, upgrade };
+  // A server waits for its open sockets before it closes, and a WebSocket does not end by itself.
+  const stop = (): void => {
+    isStopped = true;
+    for (const socket of openSockets) socket.destroy();
+  };
+
+  return { requests, upgrade, stop };
 };
 
 const UNREACHABLE = {

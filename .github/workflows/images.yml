@@ -160,3 +160,36 @@ jobs:
 
           docker buildx imagetools create "${tags[@]}" "${sources[@]}"
           docker buildx imagetools inspect "$IMAGE:${TAGS%% *}"
+
+  guide:
+    name: Follow the self-hosting guide
+    needs: [plan, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Point the hostname at this machine
+        run: echo '127.0.0.1 moodynote.localhost' | sudo tee -a /etc/hosts
+
+      - name: Follow the guide
+        env:
+          TAGS: ${{ needs.plan.outputs.tags }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          previous="$(git describe --tags --abbrev=0 --match 'v*' HEAD^)"
+          node scripts/follow-self-hosting-guide.mjs \
+            --images "${TAGS%% *}" --version "$VERSION" --from "${previous#v}"
+
+      - if: failure()
+        name: What the stack said
+        run: |
+          docker compose -p moodynote ps --all
+          docker compose -p moodynote logs --tail 100

@@ -89,8 +89,13 @@ location / {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 0;
+    gzip on;
+    gzip_types application/json;
 }
 ```
+
+nginx refuses a request over 1 MB on its own: `client_max_body_size 0` leaves the limit to Moodynote.
 
 With Traefik, a router for the hostname to the `api` service on port 3000, and its `compress`
 middleware. One proxy in front is `TRUST_PROXY_HOPS=1`, the default; behind Cloudflare, set
@@ -167,7 +172,11 @@ docker compose -f docker-compose.standalone.yml up -d
 
 The API brings the database up to date as it starts, inside one transaction, and a lock makes a
 second API wait while the first does it. A change that fails is undone, and the API stops and tries
-again on its next start: `docker compose logs api` says why.
+again on its next start. This says why:
+
+```sh
+docker compose -f docker-compose.standalone.yml logs api
+```
 
 To run that step yourself instead, set `AUTO_MIGRATE_ENABLED=false` and, after the backup and the
 pull, before starting the new version:

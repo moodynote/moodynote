@@ -21,7 +21,35 @@ export const envLogLevel = z
 /** Set at image build time. */
 export const envAppVersion = z.string().default('dev');
 
-export const envDatabaseUrl = z.string().min(1).startsWith('postgres');
+const canBeDecoded = (credentials: string): boolean => {
+  try {
+    decodeURIComponent(credentials);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const isReadableDatabaseUrl = (value: string): boolean => {
+  // An address with several hosts is the driver's own to read.
+  if (value.includes(',')) return true;
+  if (!z.url().safeParse(value).success) return false;
+
+  const [, authority = '', afterHost = ''] = /^[^:]+:\/\/([^/?#]*)(.*)$/.exec(value) ?? [];
+  const credentialsEnd = authority.lastIndexOf('@');
+  // A password cut short by "/", "?" or "#" leaves its end, and the "@", after the host.
+  if (credentialsEnd === -1) return !afterHost.includes('@');
+  return canBeDecoded(authority.slice(0, credentialsEnd));
+};
+
+export const envDatabaseUrl = z
+  .string()
+  .min(1)
+  .startsWith('postgres', { abort: true })
+  .refine(
+    isReadableDatabaseUrl,
+    'is not a readable address - a "/", "?", "#" or "%" in its password breaks it: use letters and digits, or percent-encode them',
+  );
 
 export const envRedisUrl = z.string().min(1).startsWith('redis');
 
