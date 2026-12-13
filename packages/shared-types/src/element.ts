@@ -152,6 +152,13 @@ export const STAMP_MARKS = [
   'look',
   'on_hold',
   'here',
+  'more',
+  'less',
+  'idea',
+  'change',
+  'one',
+  'two',
+  'three',
 ] as const;
 export type StampMark = (typeof STAMP_MARKS)[number];
 

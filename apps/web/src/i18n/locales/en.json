@@ -588,6 +588,13 @@
       "look": "Look",
       "on_hold": "On hold",
       "here": "Here",
+      "more": "More",
+      "less": "Less",
+      "idea": "Idea",
+      "change": "Change",
+      "one": "1",
+      "two": "2",
+      "three": "3",
       "date": "Today"
     }
   },

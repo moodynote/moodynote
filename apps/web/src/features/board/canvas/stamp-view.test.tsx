@@ -21,6 +21,10 @@ describe('StampView', () => {
     expect(names).toContain('Top pick');
   });
 
+  it('draws every mark without the device having a say', () => {
+    for (const mark of STAMP_MARKS) expect(drawn({ mark, color: COLOR })).not.toContain('<text');
+  });
+
   it('says a date in full, and draws it without the device having a say', () => {
     const markup = drawn({ date: '2026-03-05', color: COLOR });
     expect(markup).toContain('aria-label="March 5, 2026"');

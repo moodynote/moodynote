@@ -81,6 +81,13 @@ const FIRST_INKS: Record<StampMark | 'date' | 'word', string> = {
   look: inkNamed('ink'),
   on_hold: inkNamed('purple'),
   here: inkNamed('blue'),
+  more: inkNamed('green'),
+  less: inkNamed('orange'),
+  idea: inkNamed('orange'),
+  change: inkNamed('blue'),
+  one: inkNamed('ink'),
+  two: inkNamed('ink'),
+  three: inkNamed('ink'),
   date: inkNamed('ink'),
   word: inkNamed('red'),
 };
