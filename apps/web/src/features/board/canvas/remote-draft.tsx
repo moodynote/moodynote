@@ -11,7 +11,7 @@ import {
   type ArrowEnd,
   type ArrowStyle,
 } from './arrows';
-import type { Rect } from './geometry';
+import { svgRotation, type RotatedRect } from './rotation';
 
 export const draftingOf = (source: ArrowEnd, target: ArrowEnd, style: ArrowStyle): Drafting => ({
   sourceElementId: source.elementId,
@@ -54,7 +54,7 @@ export const RemoteDraft = ({
 }: {
   hand: Hand;
   drafting: Drafting;
-  boxes: ReadonlyMap<ElementId, Rect>;
+  boxes: ReadonlyMap<ElementId, RotatedRect>;
   scale: number;
 }) => {
   const arrow = arrowOf(drafting);
@@ -78,6 +78,7 @@ export const RemoteDraft = ({
           stroke={inkColor(hand.color)}
           strokeDasharray={`${6 / scale} ${4 / scale}`}
           strokeWidth={2 / scale}
+          transform={svgRotation(targetBox)}
           width={targetBox.width}
           x={targetBox.x}
           y={targetBox.y}

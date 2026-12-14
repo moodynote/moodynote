@@ -38,6 +38,14 @@ const readData = (node: ElementNode): Record<string, unknown> => {
   return result;
 };
 
+const stickerText = (
+  sticker: Extract<ProjectedElement, { type: 'sticker' }>['data'],
+): string | null => {
+  if ('word' in sticker) return sticker.word;
+  if ('date' in sticker) return sticker.date;
+  return 'emoji' in sticker ? sticker.emoji : null;
+};
+
 const readSearchText = (node: ElementNode, element: ProjectedElement): string => {
   if (element.type === 'note') {
     const fragment = asDataMap(node.get(ELEMENT_FIELD.data))?.get(NOTE_TEXT_FIELD);
@@ -59,7 +67,7 @@ const readSearchText = (node: ElementNode, element: ProjectedElement): string =>
       case 'image':
         return [element.data.alt];
       case 'sticker':
-        return [element.data.emoji];
+        return [stickerText(element.data)];
       case 'video':
         return [element.data.title];
       case 'drawing':

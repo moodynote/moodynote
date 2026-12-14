@@ -2,6 +2,7 @@ import { paperBackground } from '@moodynote/ui';
 import { elementColor, noteVariant, type CanvasElement } from './elements';
 import { DEFAULT_FRAME_COLOR, readFrame } from './frames';
 import type { Rect } from './geometry';
+import { footprint, svgRotation } from './rotation';
 
 const MARGIN = 0.08;
 
@@ -53,6 +54,11 @@ export const MiniatureCards = ({
             rx={element.type === 'note' && noteVariant(element) === 'sticky' ? 0.5 : 1}
             stroke="var(--color-border-strong)"
             strokeWidth={0.5}
+            transform={
+              element.rotation === 0
+                ? undefined
+                : svgRotation({ ...box, rotation: element.rotation })
+            }
             width={box.width}
             x={box.x}
             y={box.y}
@@ -72,10 +78,11 @@ export const areaOf = (
   let bottom = extraRect === null ? -Infinity : extraRect.y + extraRect.height;
   for (const element of elements) {
     if (element.type === 'arrow') continue;
-    left = Math.min(left, element.x);
-    top = Math.min(top, element.y);
-    right = Math.max(right, element.x + element.width);
-    bottom = Math.max(bottom, element.y + element.height);
+    const box = footprint(element);
+    left = Math.min(left, box.x);
+    top = Math.min(top, box.y);
+    right = Math.max(right, box.x + box.width);
+    bottom = Math.max(bottom, box.y + box.height);
   }
   if (left === Infinity) return null;
 

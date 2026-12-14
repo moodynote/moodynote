@@ -93,6 +93,16 @@ describe('outlineBox', () => {
 });
 
 describe('selectionBounds', () => {
+  it('holds a rotated card as it is drawn', () => {
+    const upright = { ...at(1, 100, 100, 200, 100), rotation: Math.PI / 2 };
+    const box = selectionBounds([upright], [id(1)]);
+
+    expect(box?.x).toBeCloseTo(150, 6);
+    expect(box?.y).toBeCloseTo(50, 6);
+    expect(box?.width).toBeCloseTo(100, 6);
+    expect(box?.height).toBeCloseTo(200, 6);
+  });
+
   it('is the box around everything selected', () => {
     const box = selectionBounds([at(1, 100, 100), at(2, 400, 160)], [id(1), id(2)]);
 

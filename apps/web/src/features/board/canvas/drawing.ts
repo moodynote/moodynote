@@ -4,6 +4,7 @@ import { DEFAULT_INK_COLOR } from '@moodynote/ui';
 import type * as Y from 'yjs';
 import type { CanvasElement } from './elements';
 import type { Point } from './geometry';
+import { unrotated } from './rotation';
 import {
   simplifyStroke,
   strokeBox,
@@ -17,6 +18,10 @@ export type ShapeTool = 'rectangle' | 'ellipse' | 'line';
 
 export type CanvasTool =
   'select' | StrokeTool | ShapeTool | 'eraser' | 'arrow' | 'laser' | 'sticker';
+
+/** The stickers are dragged out of a panel, with nothing in hand on the board meanwhile. */
+export const toolOnBoard = (tool: CanvasTool): Exclude<CanvasTool, 'sticker'> =>
+  tool === 'sticker' ? 'select' : tool;
 
 export const isStrokeTool = (tool: CanvasTool): tool is StrokeTool =>
   tool === 'pen' || tool === 'marker' || tool === 'highlighter';
@@ -175,8 +180,9 @@ export const shapeOutlinePoints = (shape: Shape): number[] => {
   return points;
 };
 
-export const isShapeUnder = (element: CanvasElement, point: Point, reach: number): boolean => {
+export const isShapeUnder = (element: CanvasElement, at: Point, reach: number): boolean => {
   if (element.type !== 'drawing') return false;
+  const point = unrotated(element, at);
 
   if (
     point.x < element.x - reach ||
@@ -218,8 +224,9 @@ export const shapePath = (shape: Shape): string => {
   );
 };
 
-export const isStrokeUnder = (element: CanvasElement, point: Point, reach: number): boolean => {
+export const isStrokeUnder = (element: CanvasElement, at: Point, reach: number): boolean => {
   if (element.type !== 'drawing') return false;
+  const point = unrotated(element, at);
 
   if (
     point.x < element.x - reach ||

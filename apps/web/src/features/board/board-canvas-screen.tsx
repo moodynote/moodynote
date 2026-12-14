@@ -10,6 +10,7 @@ import {
 } from '@moodynote/board-doc';
 import {
   hasWorkspaceRole,
+  newElementId,
   type Asset,
   type TrashedCard,
   type Board,
@@ -103,11 +104,12 @@ import {
 } from './canvas/swatches';
 import { addFile, attachFile, openFile } from './canvas/files';
 import {
-  DEFAULT_STICKER,
-  STICKER_SIZE,
-  addSticker,
-  loadRecentStickers,
-  rememberSticker,
+  addStamp,
+  loadStampPad,
+  saveStampPad,
+  stampOf,
+  stampSize,
+  type StampPad,
 } from './canvas/stickers';
 import {
   ERASER_REACH_PX,
@@ -115,6 +117,7 @@ import {
   addShape,
   defaultSize,
   isShapeTool,
+  toolOnBoard,
   isStrokeTool,
   isShapeUnder,
   isStrokeUnder,
@@ -144,6 +147,7 @@ import {
   readElements,
   removeElement,
   resizeElement,
+  rotateElement,
   setElementData,
   setLocked,
   type CanvasElement,
@@ -185,6 +189,7 @@ import { LaserLayer } from './canvas/laser-layer';
 import {
   PLACEMENT_SIZE,
   PlacementGhost,
+  StampGhost,
   UnchosenPlacement,
   type FileChoiceKind,
 } from './canvas/placement-ghost';
@@ -192,12 +197,14 @@ import { RemoteCursor } from './canvas/remote-cursor';
 import { RemoteDraft, draftingOf } from './canvas/remote-draft';
 import {
   boundsOf,
+  copyCorner,
   elementsWithin,
   outlineBox,
   selectionBounds,
   toggleSelection,
   withSelection,
 } from './canvas/selection';
+import { footprint, type RotatedRect } from './canvas/rotation';
 import { CommentBadges, CommentPanel, type Drafts } from './canvas/comment-panel';
 import {
   CommentToolbar,
@@ -210,7 +217,15 @@ import { strokeOpacity, type Stroke, type StrokeTool } from './canvas/stroke';
 import { useArrowDraft } from './canvas/use-arrow-draft';
 import { ALIGN_REACH_PX, alignedToNeighbours, type Guide } from './canvas/alignment';
 import { DraftPlacement, type Draft } from './canvas/draft-placement';
-import { HISTORY_GLYPH, PLACE_GLYPH, TOOL_KEYS, Tile } from './canvas/tool-tile';
+import {
+  HISTORY_GLYPH,
+  PLACE_GLYPH,
+  PLACE_KEYS,
+  PLACE_NAME,
+  TOOL_KEYS,
+  Tile,
+  type PlacedCard,
+} from './canvas/tool-tile';
 import { useBoardStatus } from '../../shell/board-status-store';
 import { useDragToPlace, type PlacementHandlers } from './canvas/use-drag-to-place';
 import { useDrawing } from './canvas/use-drawing';
@@ -258,7 +273,7 @@ import { savePicture, useBoardExport } from '../export/export-menu';
 import { useSaveTemplate } from '../templates/use-templates';
 import { showToast } from '../../shell/toast';
 import { useCommands, type Command } from '../commands/commands';
-import { KEYS } from '../commands/keys';
+import { KEYS, isApple, keysText } from '../commands/keys';
 import { exportRegion, frameContents } from '../export/region';
 import { drawBoard } from '../export/snapshot';
 import { useBoardPictures } from '../export/use-board-pictures';
@@ -430,9 +445,9 @@ export const BoardCanvasScreen = () => {
     null,
   );
   const [tool, setTool] = useState<CanvasTool>('select');
-  const [recentStickers, setRecentStickers] = useState(loadRecentStickers);
-  const [sticker, setSticker] = useState(() => recentStickers[0] ?? DEFAULT_STICKER);
-  const stampFrom = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const [stampPad, setStampPad] = useState(loadStampPad);
+  const stampPanel = useRef<HTMLDivElement>(null);
+  const nextStampId = useRef(newElementId());
   const [watchedVideoId, setWatchedVideoId] = useState<ElementId | null>(null);
   const [ink, setInk] = useState<Record<StrokeTool | 'shape', { color: string; size: number }>>({
     pen: { color: DEFAULT_INK_COLOR, size: defaultSize('pen') },
@@ -587,8 +602,9 @@ export const BoardCanvasScreen = () => {
 
   const chooseTool = (next: CanvasTool) => {
     setTool(next);
-    if (next !== 'select') clearSelection();
+    if (toolOnBoard(next) !== 'select') clearSelection();
   };
+  const boardTool = toolOnBoard(tool);
 
   const inkKey = isStrokeTool(tool) ? tool : isShapeTool(tool) ? 'shape' : null;
   const toolInk = inkKey === null ? ink.pen : ink[inkKey];
@@ -779,7 +795,7 @@ export const BoardCanvasScreen = () => {
     const target = elements.find((element) => element.id === focusElementId);
     if (target !== undefined) {
       setSelection([target.id]);
-      zoomToFit({ x: target.x, y: target.y, width: target.width, height: target.height });
+      zoomToFit(footprint(target));
       if (searchParams.get('comments') === '1') setCommentingElementId(target.id);
     }
     setSearchParams({}, { replace: true });
@@ -978,20 +994,33 @@ export const BoardCanvasScreen = () => {
     setEditingElementId(null);
   };
 
-  const stamp = (screenPoint: Point) => {
-    const at = boardPoint(screenPoint);
+  const canStampLand = (point: Point): boolean => {
+    const panel = stampPanel.current?.getBoundingClientRect();
+    return isPointOverCanvas(point) && (panel === undefined || !isOverCanvas(panel, point));
+  };
+
+  const placeStamp = (held: StampPad['held'], drop: Point | null) => {
+    const stamp = stampOf(stampPad, held, new Date());
+    const { width, height } = stampSize(stamp);
     const targetDoc = doc;
-    if (targetDoc === null || at === null || readOnly) return;
+    if (targetDoc === null || readOnly || (drop !== null && !canStampLand(drop))) return;
+    const at = landingCorner(drop, width, height);
+    if (at === null) return;
 
     endStep();
-    const corner = snapPoint({ x: at.x - STICKER_SIZE / 2, y: at.y - STICKER_SIZE / 2 });
+    const id = nextStampId.current;
+    nextStampId.current = newElementId();
     targetDoc.transact(() => {
-      const id = addSticker(targetDoc, corner, sticker);
+      addStamp(targetDoc, at, stamp, id);
       const board = placeChildren(readElements(targetDoc));
       const stamped = board.find((element) => element.id === id);
       if (stamped !== undefined) settleDrop(targetDoc, board, [stamped]);
     });
-    setRecentStickers(rememberSticker(sticker));
+    setSelection([id]);
+    setEditingElementId(null);
+    // The keys belong to the board after a drag: Space pans, and would press the tile again.
+    if (drop !== null && document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
   };
 
   const startBoard = (drop: Point | null) => {
@@ -1052,16 +1081,16 @@ export const BoardCanvasScreen = () => {
   };
 
   const duplicateSelection = () => {
-    const box = selectionBounds(elements, selection);
-    if (doc === null || box === null) return;
+    const corner = copyCorner(elements, selection);
+    if (doc === null || corner === null) return;
 
     const clipping = snapshotElements(doc, selection);
     if (clipping === null) return;
 
     endStep();
     const created = restoreElements(doc, clipping, {
-      x: box.x + DUPLICATE_OFFSET,
-      y: box.y + DUPLICATE_OFFSET,
+      x: corner.x + DUPLICATE_OFFSET,
+      y: corner.y + DUPLICATE_OFFSET,
     });
     clipping.holder.destroy();
 
@@ -1102,12 +1131,7 @@ export const BoardCanvasScreen = () => {
           element.type !== 'drawing' &&
           !movesWithFrame(element, chosenIds),
       )
-      .map((element) => ({
-        x: element.x,
-        y: element.y,
-        width: element.width,
-        height: element.height,
-      }));
+      .map(footprint);
 
     const alignment = alignedToNeighbours(target, neighbours, ALIGN_REACH_PX / viewport.scale);
     if (alignment.guides.length > 0 || guides.length > 0) setGuides(alignment.guides);
@@ -1272,7 +1296,7 @@ export const BoardCanvasScreen = () => {
   });
 
   useTouchGestures(surface, {
-    toolInHand: () => tool !== 'select',
+    toolInHand: () => boardTool !== 'select',
     isSelected: (id) => selection.includes(id),
     select: (id) => select(id, false),
     clearSelection,
@@ -1290,14 +1314,8 @@ export const BoardCanvasScreen = () => {
     pinch,
   });
 
-  const boxes = useMemo<ReadonlyMap<ElementId, Rect>>(
-    () =>
-      new Map(
-        elements.map((element) => [
-          element.id,
-          { x: element.x, y: element.y, width: element.width, height: element.height },
-        ]),
-      ),
+  const boxes = useMemo<ReadonlyMap<ElementId, RotatedRect>>(
+    () => new Map(elements.map((element) => [element.id, element])),
     [elements],
   );
 
@@ -1570,6 +1588,7 @@ export const BoardCanvasScreen = () => {
     setEditingElementId(null);
   };
   const swatchDrag = useDragToPlace(createSwatch);
+  const stampDrag = useDragToPlace((drop) => placeStamp(stampPad.held, drop));
 
   const chooseFileFor = (kind: FileChoiceKind) => (drop: Point | null) => {
     const { width, height } = PLACEMENT_SIZE[kind];
@@ -1699,9 +1718,13 @@ export const BoardCanvasScreen = () => {
     }
 
     if (!hasShortcutModifier && !event.altKey) {
-      if (!readOnly && (key === 'n' || key === 'f')) {
+      const placed = (Object.keys(PLACE_KEYS) as PlacedCard[]).find(
+        (card) => PLACE_KEYS[card] === key,
+      );
+      if (placed !== undefined && !readOnly) {
         event.preventDefault();
-        keyCalls.current.place(key === 'n' ? 'note' : 'frame');
+        // A key held down repeats, and would place one card after another.
+        if (!event.repeat) keyCalls.current.place(placed);
         return;
       }
       const wanted = (Object.keys(TOOL_KEYS) as (keyof typeof TOOL_KEYS)[]).find(
@@ -1805,6 +1828,10 @@ export const BoardCanvasScreen = () => {
     return () => window.removeEventListener('paste', onPaste);
   }, []);
 
+  // The tile of a picture or a file waits for the uploads under way, and so does its key.
+  const canPlace = (card: PlacedCard): boolean =>
+    (card !== 'image' && card !== 'file') || upload.pendingCount === 0;
+
   const keyActions = {
     zoom: (which: ZoomAction) => {
       if (which === 'in') zoomBy(1.25);
@@ -1812,9 +1839,13 @@ export const BoardCanvasScreen = () => {
       else if (which === 'reset') zoomTo(1);
       else zoomToFit(boundsOf(elements));
     },
-    place: (what: 'note' | 'frame') => {
-      if (what === 'note') createNote(null);
-      else createFrame(null);
+    place: (card: PlacedCard) => {
+      if (card === 'note') createNote(null);
+      else if (card === 'board') startBoard(null);
+      else if (card === 'link') startLink(null);
+      else if (card === 'frame') createFrame(null);
+      else if (card === 'swatch') createSwatch(null);
+      else if (canPlace(card)) chooseFileFor(card)(null);
     },
   };
   const keyCalls = useRef(keyActions);
@@ -1832,28 +1863,14 @@ export const BoardCanvasScreen = () => {
     const commands: Command[] = [];
 
     if (!readOnly) {
-      commands.push(
-        command('add-note', 'add', t('board.addNote'), () => createNote(null), {
-          keys: KEYS.addNote,
-          keywords: t('commands.words.note'),
-        }),
-        command('add-board', 'add', t('board.addBoard'), () => startBoard(null)),
-        command('add-link', 'add', t('link.add'), () => startLink(null), {
-          keywords: t('commands.words.link'),
-        }),
-        command('add-frame', 'add', t('frame.add'), () => createFrame(null), {
-          keys: KEYS.addFrame,
-        }),
-        command('add-image', 'add', t('board.addImage'), () => imagePicker.current?.click(), {
-          keywords: t('commands.words.image'),
-        }),
-        command('add-file', 'add', t('board.addFile'), () => filePicker.current?.click(), {
-          keywords: t('commands.words.file'),
-        }),
-        command('add-swatch', 'add', t('board.addSwatch'), () => createSwatch(null), {
-          keywords: t('commands.words.swatch'),
-        }),
-      );
+      for (const card of (Object.keys(PLACE_KEYS) as PlacedCard[]).filter(canPlace)) {
+        commands.push(
+          command(`add-${card}`, 'add', t(PLACE_NAME[card]), () => keyCalls.current.place(card), {
+            keys: [PLACE_KEYS[card].toUpperCase()],
+            keywords: t(`commands.words.${card}`),
+          }),
+        );
+      }
     }
 
     for (const name of Object.keys(TOOL_KEYS) as (keyof typeof TOOL_KEYS)[]) {
@@ -1926,6 +1943,9 @@ export const BoardCanvasScreen = () => {
     onFit: (id: ElementId, size: Size) => {
       if (!readOnly && doc !== null) fitElement(doc, id, size);
     },
+    onRotate: (id: ElementId, rotation: number) => {
+      if (doc !== null) rotateElement(doc, id, rotation);
+    },
     onAlign: alignDrag,
     onHold: holdSelection,
     onMoveBy: moveSelection,
@@ -1964,14 +1984,14 @@ export const BoardCanvasScreen = () => {
               ? 'cursor-grabbing'
               : panReady
                 ? 'cursor-grab'
-                : tool === 'select'
+                : boardTool === 'select'
                   ? 'cursor-default'
                   : 'cursor-crosshair',
           )}
           data-tool={tool}
           data-saving={String(isSaving)}
           onContextMenu={(event) => {
-            if (tool === 'select') return;
+            if (boardTool === 'select') return;
             event.preventDefault();
             if (!drawing.isActive() && !connector.isActive() && !laser.isActive())
               chooseTool('select');
@@ -2023,18 +2043,12 @@ export const BoardCanvasScreen = () => {
               return;
             }
 
-            if (tool !== 'select') {
+            if (boardTool !== 'select') {
               if (event.button !== 0) return;
               event.currentTarget.setPointerCapture(event.pointerId);
               if (tool === 'arrow') connector.start(event);
               else if (tool === 'laser') laser.start(event);
-              else if (tool === 'sticker') {
-                // A second finger makes a pinch, which stamps nothing.
-                stampFrom.current =
-                  stampFrom.current === null
-                    ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
-                    : null;
-              } else drawing.start(event);
+              else drawing.start(event);
               return;
             }
 
@@ -2050,14 +2064,6 @@ export const BoardCanvasScreen = () => {
             });
           }}
           onPointerUp={(event) => {
-            const press = stampFrom.current;
-            if (press !== null && press.pointerId === event.pointerId) {
-              stampFrom.current = null;
-              const distanceMoved =
-                Math.abs(event.clientX - press.x) + Math.abs(event.clientY - press.y);
-              if (distanceMoved < DRAG_THRESHOLD_PX) stamp({ x: press.x, y: press.y });
-              return;
-            }
             if (connector.isActive()) {
               connector.finish();
               return;
@@ -2081,7 +2087,6 @@ export const BoardCanvasScreen = () => {
             if (caughtIds !== null) setSelection(selectedWith(caughtIds));
           }}
           onPointerCancel={() => {
-            stampFrom.current = null;
             connector.cancel();
             laser.cancel();
             drawing.cancel();
@@ -2111,7 +2116,7 @@ export const BoardCanvasScreen = () => {
                 .filter((element) => element.id !== connector.aiming?.reaimedId)
                 .map((element) => (
                   <ElementView
-                    boardTakesPress={panReady || tool !== 'select'}
+                    boardTakesPress={panReady || boardTool !== 'select'}
                     doc={shownDoc}
                     editing={element.id === editingElementId}
                     element={element}
@@ -2130,6 +2135,7 @@ export const BoardCanvasScreen = () => {
                     onDrop={cardCalls.onDrop}
                     onEdit={cardCalls.onEdit}
                     onFit={cardCalls.onFit}
+                    onRotate={cardCalls.onRotate}
                     onAlign={cardCalls.onAlign}
                     onHold={cardCalls.onHold}
                     onMoveBy={cardCalls.onMoveBy}
@@ -2692,13 +2698,18 @@ export const BoardCanvasScreen = () => {
               onSize={(size) => {
                 if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], size } });
               }}
-              onSticker={setSticker}
+              onStampPad={(pad) => {
+                setStampPad(pad);
+                saveStampPad(pad);
+              }}
               filePicker={filePicker}
               imagePicker={imagePicker}
               onTool={chooseTool}
               onUndo={undo}
-              recentStickers={recentStickers}
-              sticker={sticker}
+              stampDrag={stampDrag.handlers}
+              stampPad={stampPad}
+              stampPanel={stampPanel}
+              onStamp={(held) => placeStamp(held, null)}
               tool={tool}
               pendingUploadCount={upload.pendingCount}
             />
@@ -2799,6 +2810,15 @@ export const BoardCanvasScreen = () => {
                 scale={viewport.scale}
               />
             ),
+        )}
+        {stampDrag.point !== null && (
+          <StampGhost
+            isOverCanvas={canStampLand(stampDrag.point)}
+            point={stampDrag.point}
+            scale={viewport.scale}
+            seed={nextStampId.current}
+            stamp={stampOf(stampPad, stampPad.held, new Date())}
+          />
         )}
       </div>
     </MentionDirectoryProvider>
@@ -2941,9 +2961,11 @@ const Toolbar = ({
   onColor,
   onSize,
   onArrowStyle,
-  sticker,
-  recentStickers,
-  onSticker,
+  stampPad,
+  stampPanel,
+  stampDrag,
+  onStamp,
+  onStampPad,
   swatch,
   imagePicker,
   filePicker,
@@ -2969,9 +2991,11 @@ const Toolbar = ({
   onColor: (hex: string) => void;
   onSize: (size: number) => void;
   onArrowStyle: (patch: Partial<ArrowStyle>) => void;
-  sticker: string;
-  recentStickers: readonly string[];
-  onSticker: (emoji: string) => void;
+  stampPad: StampPad;
+  stampPanel: RefObject<HTMLDivElement | null>;
+  stampDrag: PlacementHandlers;
+  onStamp: (held: StampPad['held']) => void;
+  onStampPad: (pad: StampPad) => void;
   imagePicker: RefObject<HTMLInputElement | null>;
   filePicker: RefObject<HTMLInputElement | null>;
 }) => {
@@ -2992,7 +3016,13 @@ const Toolbar = ({
       />
 
       {tool === 'sticker' && (
-        <StickerSettings current={sticker} onPick={onSticker} recent={recentStickers} />
+        <StickerSettings
+          drag={stampDrag}
+          onPad={onStampPad}
+          onPlace={onStamp}
+          pad={stampPad}
+          ref={stampPanel}
+        />
       )}
 
       {tool === 'arrow' && (
@@ -3011,31 +3041,33 @@ const Toolbar = ({
           {...note}
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.note}
-          hint={t('tile.shortcut', { name: t('board.addNote'), key: KEYS.addNote[0] })}
           label={t('tile.note')}
-          name={t('board.addNote')}
+          name={t(PLACE_NAME.note)}
+          shortcut={PLACE_KEYS.note}
         />
         <Tile
           {...board}
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.board}
           label={t('tile.board')}
-          name={t('board.addBoard')}
+          name={t(PLACE_NAME.board)}
+          shortcut={PLACE_KEYS.board}
         />
         <Tile
           {...link}
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.link}
           label={t('tile.link')}
-          name={t('link.add')}
+          name={t(PLACE_NAME.link)}
+          shortcut={PLACE_KEYS.link}
         />
         <Tile
           {...frame}
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.frame}
-          hint={t('tile.shortcut', { name: t('frame.add'), key: KEYS.addFrame[0] })}
           label={t('tile.frame')}
-          name={t('frame.add')}
+          name={t(PLACE_NAME.frame)}
+          shortcut={PLACE_KEYS.frame}
         />
 
         <Tile
@@ -3047,7 +3079,8 @@ const Toolbar = ({
             pendingUploadCount > 0 ? t('board.uploading', { count: pendingUploadCount }) : undefined
           }
           label={t('tile.image')}
-          name={t('board.addImage')}
+          name={t(PLACE_NAME.image)}
+          shortcut={PLACE_KEYS.image}
         />
         <input
           accept={`${IMAGE_ACCEPT},video/*`}
@@ -3067,7 +3100,8 @@ const Toolbar = ({
           disabled={pendingUploadCount > 0}
           glyph={PLACE_GLYPH.file}
           label={t('tile.file')}
-          name={t('board.addFile')}
+          name={t(PLACE_NAME.file)}
+          shortcut={PLACE_KEYS.file}
         />
         <input
           className="hidden"
@@ -3084,7 +3118,8 @@ const Toolbar = ({
           className="cursor-grab active:cursor-grabbing"
           glyph={PLACE_GLYPH.swatch}
           label={t('tile.swatch')}
-          name={t('board.addSwatch')}
+          name={t(PLACE_NAME.swatch)}
+          shortcut={PLACE_KEYS.swatch}
         />
 
         <span aria-hidden className="mx-1.5 size-1 shrink-0 rounded-full bg-border-strong" />
@@ -3096,12 +3131,14 @@ const Toolbar = ({
         <Tile
           disabled={!canUndo}
           glyph={HISTORY_GLYPH.undo}
+          hint={t('tile.shortcut', { name: t('canvas.undo'), key: keysText(KEYS.undo, isApple()) })}
           label={t('canvas.undo')}
           onClick={onUndo}
         />
         <Tile
           disabled={!canRedo}
           glyph={HISTORY_GLYPH.redo}
+          hint={t('tile.shortcut', { name: t('canvas.redo'), key: keysText(KEYS.redo, isApple()) })}
           label={t('canvas.redo')}
           onClick={onRedo}
         />

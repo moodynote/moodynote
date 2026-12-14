@@ -1,7 +1,8 @@
 import type { ElementId } from '@moodynote/shared-types';
 import { arrowWithin } from './arrows';
 import type { CanvasElement } from './elements';
-import type { Bounds, Rect, Viewport } from './geometry';
+import type { Bounds, Point, Rect, Viewport } from './geometry';
+import { footprint, type RotatedRect } from './rotation';
 
 export const toggleSelection = (
   selection: readonly ElementId[],
@@ -15,13 +16,13 @@ export const toggleSelection = (
 const MIN_MARQUEE_COVERAGE = 0.3;
 
 const coveredBy = (rect: Rect, element: CanvasElement): boolean => {
-  const overlapWidth =
-    Math.min(rect.x + rect.width, element.x + element.width) - Math.max(rect.x, element.x);
+  const box = footprint(element);
+  const overlapWidth = Math.min(rect.x + rect.width, box.x + box.width) - Math.max(rect.x, box.x);
   const overlapHeight =
-    Math.min(rect.y + rect.height, element.y + element.height) - Math.max(rect.y, element.y);
+    Math.min(rect.y + rect.height, box.y + box.height) - Math.max(rect.y, box.y);
   if (overlapWidth <= 0 || overlapHeight <= 0) return false;
 
-  const area = element.width * element.height;
+  const area = box.width * box.height;
   return area === 0 || (overlapWidth * overlapHeight) / area >= MIN_MARQUEE_COVERAGE;
 };
 
@@ -46,14 +47,15 @@ export const withSelection = (
 export const boundsOf = (elements: readonly CanvasElement[]): Rect | null => {
   if (elements.length === 0) return null;
 
-  const x = Math.min(...elements.map((element) => element.x));
-  const y = Math.min(...elements.map((element) => element.y));
+  const boxes = elements.map(footprint);
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
 
   return {
     x,
     y,
-    width: Math.max(...elements.map((element) => element.x + element.width)) - x,
-    height: Math.max(...elements.map((element) => element.y + element.height)) - y,
+    width: Math.max(...boxes.map((box) => box.x + box.width)) - x,
+    height: Math.max(...boxes.map((box) => box.y + box.height)) - y,
   };
 };
 
@@ -62,7 +64,8 @@ const ELEMENT_OUTLINE_EXTENT = 4;
 
 const OUTLINE_GAP_PX = 4;
 
-export const outlineBox = (box: Rect, viewport: Viewport): Bounds => {
+export const outlineBox = (card: RotatedRect, viewport: Viewport): Bounds => {
+  const box = footprint(card);
   const clearance =
     ELEMENT_OUTLINE_EXTENT * viewport.scale + OUTLINE_GAP_PX * Math.max(1, viewport.scale);
 
@@ -72,6 +75,20 @@ export const outlineBox = (box: Rect, viewport: Viewport): Bounds => {
     width: box.width * viewport.scale + clearance * 2,
     height: box.height * viewport.scale + clearance * 2,
   };
+};
+
+/** The corner a copy is placed by, which takes no account of rotation. */
+export const copyCorner = (
+  elements: readonly CanvasElement[],
+  selection: readonly ElementId[],
+): Point | null => {
+  const copied = elements.filter((element) => selection.includes(element.id));
+  return copied.length === 0
+    ? null
+    : {
+        x: Math.min(...copied.map((element) => element.x)),
+        y: Math.min(...copied.map((element) => element.y)),
+      };
 };
 
 export const selectionBounds = (

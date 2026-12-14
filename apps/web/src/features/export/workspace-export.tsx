@@ -84,6 +84,7 @@ const HiddenBoard = ({
             onOpenVideo={doNothing}
             onRelease={doNothing}
             onResize={doNothing}
+            onRotate={doNothing}
             onSelect={doNothing}
             readOnly
             rendition={renditionFor(element, 1)}

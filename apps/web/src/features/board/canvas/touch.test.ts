@@ -8,6 +8,12 @@ describe('what a finger on the board is for', () => {
     expect(touchRole({ onBoard: true, toolInHand: false, elementSelected: true })).toBe('pass');
   });
 
+  it('lets a handle of the selected card have the press', () => {
+    expect(
+      touchRole({ onBoard: true, onHandle: true, toolInHand: false, elementSelected: null }),
+    ).toBe('pass');
+  });
+
   it('takes the empty canvas and a card not selected, which it pans across', () => {
     expect(touchRole({ onBoard: true, toolInHand: false, elementSelected: null })).toBe('board');
     expect(touchRole({ onBoard: true, toolInHand: false, elementSelected: false })).toBe('board');

@@ -39,6 +39,7 @@ import {
   ReplyGlyph,
   TrashGlyph,
 } from './icon-glyph';
+import { centreOf, rotated } from './rotation';
 import { outlineBox } from './selection';
 import { usePanelPlacement } from './use-panel-placement';
 
@@ -145,6 +146,11 @@ const CommentBadge = ({
     const width = bubble.current?.offsetWidth;
     if (width !== undefined) setHalfWidth(Math.round(width / 2));
   }, [count]);
+  const corner = rotated(
+    { x: element.x + element.width, y: element.y },
+    centreOf(element),
+    element.rotation,
+  );
 
   return (
     <button
@@ -157,8 +163,8 @@ const CommentBadge = ({
       onClick={() => onOpen(element.id)}
       onPointerDown={(event) => event.stopPropagation()}
       style={{
-        left: Math.round((element.x + element.width) * viewport.scale + viewport.x) - halfWidth,
-        top: Math.round(element.y * viewport.scale + viewport.y) - BADGE_HALF_HEIGHT_PX,
+        left: Math.round(corner.x * viewport.scale + viewport.x) - halfWidth,
+        top: Math.round(corner.y * viewport.scale + viewport.y) - BADGE_HALF_HEIGHT_PX,
       }}
       type="button"
     >

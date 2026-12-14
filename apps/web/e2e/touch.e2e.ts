@@ -96,6 +96,42 @@ test.describe('a finger on the board', () => {
     await page.getByTitle('Back to 100%').click();
   });
 
+  test('drags a stamp out of its panel, rotates it and resizes it', async ({ page }) => {
+    await openCanvas(page);
+    const cdp = await page.context().newCDPSession(page);
+    const surface = await page.locator('.canvas-surface').boundingBox();
+    if (surface === null) throw new Error('the canvas surface is not laid out');
+
+    await page.getByRole('button', { name: 'Stamp' }).click();
+    const love = page.getByRole('group', { name: 'Stamps' }).getByRole('button', {
+      name: 'Love',
+    });
+    await slide(cdp, page, await centreOf(love), { x: surface.x + 300, y: surface.y + 200 });
+    const sticker = page.locator('[data-element-type="sticker"]');
+    await expect(sticker).toHaveCount(1);
+    await expect(sticker).toHaveAttribute('data-selected', 'true');
+
+    const handle = page.getByRole('slider', { name: 'Rotate' });
+    const middle = await centreOf(sticker);
+    const grip = await centreOf(handle);
+    await slide(cdp, page, grip, {
+      x: middle.x - (grip.y - middle.y),
+      y: middle.y + (grip.x - middle.x),
+    });
+    await expect(handle).toHaveAttribute('aria-valuenow', '90');
+
+    const upright = await sticker.boundingBox();
+    const corner = await centreOf(page.getByRole('button', { name: 'Resize' }));
+    await slide(cdp, page, corner, { x: corner.x - 60, y: corner.y + 60 });
+    await expect
+      .poll(async () => ((await sticker.boundingBox())?.height ?? 0) - (upright?.height ?? 0))
+      .toBeCloseTo(60, 0);
+
+    await page.keyboard.press('Delete');
+    await expect(sticker).toHaveCount(0);
+    await waitUntilSaved(page);
+  });
+
   test('crosses a card not selected, selects it with a tap, and then moves it', async ({
     page,
   }) => {

@@ -3,8 +3,6 @@ export type Keys = readonly string[];
 export const KEYS = {
   palette: ['mod', 'K'],
   keys: ['?'],
-  addNote: ['N'],
-  addFrame: ['F'],
   undo: ['mod', 'Z'],
   redo: ['mod', 'shift', 'Z'],
   selectAll: ['mod', 'A'],

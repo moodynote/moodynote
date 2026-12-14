@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
 import { isTypingTarget } from '../board/canvas/keys';
-import { TOOL_KEYS } from '../board/canvas/tool-tile';
+import { PLACE_KEYS, PLACE_NAME, TOOL_KEYS, type PlacedCard } from '../board/canvas/tool-tile';
 import { KEYS, isApple, keyCaps, type Keys } from './keys';
 
 export const useKeysPanel = create<{ open: boolean; setOpen: (open: boolean) => void }>(
@@ -91,8 +91,10 @@ export const KeysPanel = () => {
       {
         title: t('keys.onBoard'),
         rows: [
-          { label: t('board.addNote'), keys: KEYS.addNote },
-          { label: t('frame.add'), keys: KEYS.addFrame },
+          ...(Object.keys(PLACE_KEYS) as PlacedCard[]).map((card) => ({
+            label: t(PLACE_NAME[card]),
+            keys: [PLACE_KEYS[card].toUpperCase()],
+          })),
           { label: t('keys.pan'), keys: KEYS.pan },
           { label: t('board.zoomIn'), keys: KEYS.zoomIn },
           { label: t('board.zoomOut'), keys: KEYS.zoomOut },

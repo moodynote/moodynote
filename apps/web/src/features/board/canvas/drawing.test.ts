@@ -165,6 +165,12 @@ describe('isShapeUnder', () => {
     expect(isShapeUnder(placed(rectangle), { x: 200, y: 150 }, 2)).toBe(false);
   });
 
+  it('follows the shape when it is rotated', () => {
+    const upright = { ...placed(rectangle), rotation: Math.PI / 2 };
+    expect(isShapeUnder(upright, { x: 150, y: 150 }, 2)).toBe(true);
+    expect(isShapeUnder(upright, { x: 300, y: 150 }, 2)).toBe(false);
+  });
+
   it('finds an ellipse on its curve and not at its corner', () => {
     const oval = placed({ ...rectangle, tool: 'ellipse' });
     expect(isShapeUnder(oval, { x: 200, y: 100 }, 2)).toBe(true);

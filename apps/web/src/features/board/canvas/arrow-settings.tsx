@@ -1,8 +1,8 @@
-import { Button, INK_PALETTE, cn, inkColor } from '@moodynote/ui';
+import { Button } from '@moodynote/ui';
 import { useTranslation } from 'react-i18next';
 import { CurvatureGlyph, HeadGlyph, LineStyleGlyph } from './arrow-glyph';
 import { ARROWHEADS, CURVATURES, LINE_STYLES, type ArrowEndKey, type ArrowStyle } from './arrows';
-import { CustomSwatch } from './custom-swatch';
+import { InkSwatches } from './ink-swatches';
 
 export const ArrowSettings = ({
   style,
@@ -39,26 +39,10 @@ export const ArrowSettings = ({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1">
-        {INK_PALETTE.map((entry) => (
-          <button
-            aria-label={t(`color.${entry.name}`)}
-            aria-pressed={entry.hex === style.color}
-            className={cn(
-              'size-5 rounded-full border transition-transform hover:scale-110',
-              entry.hex === style.color ? 'border-foreground' : 'border-border',
-            )}
-            key={entry.name}
-            onClick={() => onChange({ color: entry.hex })}
-            style={{ background: inkColor(entry.hex) }}
-            type="button"
-          />
-        ))}
-        <CustomSwatch
-          isSelected={!INK_PALETTE.some((entry) => entry.hex === style.color)}
+        <InkSwatches
           current={style.color}
-          onPick={(hex) => onChange({ color: hex })}
-          openDown={pickerOpensDown}
-          paint={inkColor}
+          onPick={(color) => onChange({ color })}
+          pickerOpensDown={pickerOpensDown}
         />
       </div>
 

@@ -6,12 +6,14 @@ import { readShape } from './drawing';
 import { setElementData, type CanvasElement } from './elements';
 import {
   ANCHOR_SIDES,
+  overlaps,
   SIDE_NORMAL,
   type AnchorSide,
   type Ends,
   type Point,
   type Rect,
 } from './geometry';
+import { centreOf, edgeDistance, footprint, unrotated, type RotatedRect } from './rotation';
 
 export const CURVATURES = ['straight', 'curved', 'elbow'] as const;
 export type Curvature = (typeof CURVATURES)[number];
@@ -65,6 +67,7 @@ const CURVE_REACH_MAX = 170;
 
 const LOOP_REACH = 0.85;
 const LOOP_REACH_MIN = 64;
+const ROTATED_LOOP_REACH = 3.2;
 
 const LOOP_CLEARANCE = 46;
 
@@ -131,25 +134,19 @@ export const arrowStyle = (arrow: Arrow): ArrowStyle => ({
 export const isPinned = (arrow: Arrow): boolean =>
   arrow.source.elementId !== null && arrow.target.elementId !== null;
 
-const centreOf = (box: Rect): Point => ({
-  x: box.x + box.width / 2,
-  y: box.y + box.height / 2,
-});
-
-export const anchorPoint = (box: Rect, side: AnchorSide): Point => {
+/** The side is the one that faces that way as the card is drawn, rotated or not. */
+export const anchorPoint = (box: RotatedRect, side: AnchorSide): Point => {
   const centre = centreOf(box);
   const normal = SIDE_NORMAL[side];
+  const distance = edgeDistance(box, normal) + ANCHOR_GAP;
 
-  return {
-    x: centre.x + normal.x * (box.width / 2 + ANCHOR_GAP),
-    y: centre.y + normal.y * (box.height / 2 + ANCHOR_GAP),
-  };
+  return { x: centre.x + normal.x * distance, y: centre.y + normal.y * distance };
 };
 
-export const anchorHandles = (box: Rect): { side: AnchorSide; at: Point }[] =>
+export const anchorHandles = (box: RotatedRect): { side: AnchorSide; at: Point }[] =>
   ANCHOR_SIDES.map((side) => ({ side, at: anchorPoint(box, side) }));
 
-export const nearestSide = (box: Rect, point: Point): AnchorSide => {
+export const nearestSide = (box: RotatedRect, point: Point): AnchorSide => {
   let closest: AnchorSide = 'top';
   let closestDistance = Number.POSITIVE_INFINITY;
 
@@ -168,10 +165,11 @@ export const nearestSide = (box: Rect, point: Point): AnchorSide => {
 const SIDE_HOLD = 1.35;
 
 const facingSide = (
-  box: Rect,
+  card: RotatedRect,
   towards: Point,
   previousSide: AnchorSide | null = null,
 ): AnchorSide => {
+  const box = footprint(card);
   const centre = centreOf(box);
   const dx = towards.x - centre.x;
   const dy = towards.y - centre.y;
@@ -192,9 +190,6 @@ const facingSide = (
 
 export type SideMemory = { from: AnchorSide | null; to: AnchorSide | null };
 
-const boxesOverlap = (a: Rect, b: Rect): boolean =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-
 const isLoop = (arrow: Arrow): boolean =>
   arrow.source.elementId !== null && arrow.source.elementId === arrow.target.elementId;
 
@@ -203,23 +198,27 @@ const loopSide = (otherSide: AnchorSide | null): AnchorSide =>
 
 export const arrowEnds = (
   arrow: Arrow,
-  boxes: ReadonlyMap<ElementId, Rect>,
+  boxes: ReadonlyMap<ElementId, RotatedRect>,
   previousSides: SideMemory = { from: null, to: null },
 ): Ends | null => {
-  const boxFor = (end: ArrowEnd): Rect | null | undefined =>
+  const boxFor = (end: ArrowEnd): RotatedRect | null | undefined =>
     end.elementId === null ? null : boxes.get(end.elementId);
 
   const sourceBox = boxFor(arrow.source);
   const targetBox = boxFor(arrow.target);
   if (sourceBox === undefined || targetBox === undefined) return null;
 
-  const chosenSide = (end: ArrowEnd, box: Rect | null): AnchorSide | null =>
+  const chosenSide = (end: ArrowEnd, box: RotatedRect | null): AnchorSide | null =>
     box === null || end.anchor === 'auto' ? null : end.anchor;
 
   const sourceSide = chosenSide(arrow.source, sourceBox);
   const targetSide = chosenSide(arrow.target, targetBox);
 
-  const towards = (end: ArrowEnd, box: Rect | null, side: AnchorSide | null): Point | null =>
+  const towards = (
+    end: ArrowEnd,
+    box: RotatedRect | null,
+    side: AnchorSide | null,
+  ): Point | null =>
     box === null ? end.point : side === null ? centreOf(box) : anchorPoint(box, side);
 
   const towardsTarget = towards(arrow.target, targetBox, targetSide);
@@ -231,13 +230,13 @@ export const arrowEnds = (
     sourceBox !== null &&
     targetBox !== null &&
     sourceBox !== targetBox &&
-    boxesOverlap(sourceBox, targetBox)
+    overlaps(footprint(sourceBox), footprint(targetBox))
       ? facingSide(sourceBox, towardsTarget)
       : null;
 
   const isSelfLoop = isLoop(arrow);
   const dynamicSide = (
-    box: Rect | null,
+    box: RotatedRect | null,
     farPoint: Point,
     otherSide: AnchorSide | null,
     previousSide: AnchorSide | null,
@@ -252,7 +251,7 @@ export const arrowEnds = (
     sourceSide ?? dynamicSide(sourceBox, towardsTarget, targetSide, previousSides.from);
   const toSide = targetSide ?? dynamicSide(targetBox, towardsSource, fromSide, previousSides.to);
 
-  const place = (end: ArrowEnd, box: Rect | null, side: AnchorSide | null): Point | null =>
+  const place = (end: ArrowEnd, box: RotatedRect | null, side: AnchorSide | null): Point | null =>
     box === null || side === null ? end.point : anchorPoint(box, side);
 
   const from = place(arrow.source, sourceBox, fromSide);
@@ -260,7 +259,13 @@ export const arrowEnds = (
 
   return from === null || to === null
     ? null
-    : { from, to, fromSide, toSide, loopAround: isSelfLoop ? sourceBox : null };
+    : {
+        from,
+        to,
+        fromSide,
+        toSide,
+        loopAround: isSelfLoop && sourceBox !== null ? footprint(sourceBox) : null,
+      };
 };
 
 export type ArrowShape = {
@@ -363,6 +368,15 @@ const offsetAlong = (point: Point, normal: Point | null, reach: number): Point =
   y: point.y + (normal?.y ?? 0) * reach,
 });
 
+/** How much of the box is still ahead of a point leaving it: none, unless the card is rotated. */
+const distanceOut = (box: Rect | null | undefined, point: Point, normal: Point | null): number => {
+  if (box == null || normal === null) return 0;
+  const centre = centreOf(box);
+  const half = (Math.abs(normal.x) * box.width + Math.abs(normal.y) * box.height) / 2;
+  const reached = (point.x - centre.x) * normal.x + (point.y - centre.y) * normal.y;
+  return Math.max(0, half - reached);
+};
+
 const loopControls = (ends: Ends): [Point, Point] => {
   const { from, to, fromSide, toSide, loopAround } = ends;
   const span = Math.hypot(to.x - from.x, to.y - from.y) || 1;
@@ -370,10 +384,12 @@ const loopControls = (ends: Ends): [Point, Point] => {
   const arrives = toSide == null ? null : SIDE_NORMAL[toSide];
   const areSidesOpposite =
     leaves !== null && arrives !== null && leaves.x + arrives.x === 0 && leaves.y + arrives.y === 0;
+  const out = ROTATED_LOOP_REACH * distanceOut(loopAround, from, leaves);
+  const back = ROTATED_LOOP_REACH * distanceOut(loopAround, to, arrives);
 
   if (!areSidesOpposite) {
     const reach = Math.max(LOOP_REACH_MIN, span * LOOP_REACH);
-    return [offsetAlong(from, leaves, reach), offsetAlong(to, arrives, reach)];
+    return [offsetAlong(from, leaves, reach + out), offsetAlong(to, arrives, reach + back)];
   }
 
   const across = { x: -(to.y - from.y) / span, y: (to.x - from.x) / span };
@@ -385,8 +401,8 @@ const loopControls = (ends: Ends): [Point, Point] => {
   const swing = ((half + LOOP_CLEARANCE) * 4) / 3;
 
   return [
-    offsetAlong(offsetAlong(from, leaves, LOOP_REACH_MIN), across, swing),
-    offsetAlong(offsetAlong(to, arrives, LOOP_REACH_MIN), across, swing),
+    offsetAlong(offsetAlong(from, leaves, LOOP_REACH_MIN + out), across, swing),
+    offsetAlong(offsetAlong(to, arrives, LOOP_REACH_MIN + back), across, swing),
   ];
 };
 
@@ -523,12 +539,7 @@ const PREVIOUS_SIDES = new Map<ElementId, SideMemory>();
 export const placeArrows = (elements: readonly CanvasElement[]): CanvasElement[] => {
   if (!elements.some((element) => element.type === 'arrow')) return [...elements];
 
-  const boxes = new Map<ElementId, Rect>(
-    elements.map((element) => [
-      element.id,
-      { x: element.x, y: element.y, width: element.width, height: element.height },
-    ]),
-  );
+  const boxes = new Map<ElementId, RotatedRect>(elements.map((element) => [element.id, element]));
 
   for (const id of PREVIOUS_SIDES.keys()) {
     if (!boxes.has(id)) PREVIOUS_SIDES.delete(id);
@@ -551,17 +562,23 @@ export const placeArrows = (elements: readonly CanvasElement[]): CanvasElement[]
 export const canHoldArrow = (element: CanvasElement): boolean =>
   element.type !== 'arrow' && (element.type !== 'drawing' || readShape(element) !== null);
 
+const isOnCard = (element: CanvasElement, at: Point, reach = 0): boolean => {
+  const point = unrotated(element, at);
+  return (
+    point.x >= element.x - reach &&
+    point.x <= element.x + element.width + reach &&
+    point.y >= element.y - reach &&
+    point.y <= element.y + element.height + reach
+  );
+};
+
 export const elementNear = (
   elements: readonly CanvasElement[],
   point: Point,
   reach: number,
   hoveredId: ElementId | null = null,
 ): CanvasElement | null => {
-  const covers = (element: CanvasElement): boolean =>
-    point.x >= element.x - reach &&
-    point.x <= element.x + element.width + reach &&
-    point.y >= element.y - reach &&
-    point.y <= element.y + element.height + reach;
+  const covers = (element: CanvasElement): boolean => isOnCard(element, point, reach);
 
   const hovered =
     hoveredId === null ? undefined : elements.find((element) => element.id === hoveredId);
@@ -581,16 +598,7 @@ export const elementUnder = (
 ): CanvasElement | null => {
   for (let index = elements.length - 1; index >= 0; index -= 1) {
     const element = elements[index];
-    if (element === undefined || !canHoldArrow(element)) continue;
-
-    if (
-      point.x >= element.x &&
-      point.x <= element.x + element.width &&
-      point.y >= element.y &&
-      point.y <= element.y + element.height
-    ) {
-      return element;
-    }
+    if (element !== undefined && canHoldArrow(element) && isOnCard(element, point)) return element;
   }
 
   return null;
@@ -653,12 +661,7 @@ export const addArrow = (
   if (isDegenerate(source, target)) return null;
 
   const arrow: Arrow = { ...draft, source, target, label: null };
-  const boxes = new Map<ElementId, Rect>(
-    elements.map((element) => [
-      element.id,
-      { x: element.x, y: element.y, width: element.width, height: element.height },
-    ]),
-  );
+  const boxes = new Map<ElementId, RotatedRect>(elements.map((element) => [element.id, element]));
 
   const ends = arrowEnds(arrow, boxes);
   if (ends === null) return null;

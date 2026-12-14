@@ -266,6 +266,7 @@
   },
   "canvas": {
     "resize": "Resize",
+    "rotate": "Rotate",
     "bringToFront": "To front",
     "lock": "Lock",
     "unlock": "Unlock",
@@ -300,7 +301,7 @@
       "rectangle": "Rectangle",
       "ellipse": "Ellipse",
       "line": "Line",
-      "sticker": "Sticker",
+      "sticker": "Stamp",
       "eraser": "Eraser",
       "laser": "Laser"
     },
@@ -487,7 +488,7 @@
     "arrow": "Connector",
     "frame": "Frame",
     "color_swatch": "Colours",
-    "sticker": "Sticker"
+    "sticker": "Stamp"
   },
   "search": {
     "open": "Search",
@@ -514,6 +515,8 @@
     "export": "Export as {{format}}",
     "words": {
       "note": "new sticky text",
+      "board": "nested folder page",
+      "frame": "section group area",
       "link": "url bookmark web",
       "image": "picture photo video upload",
       "file": "upload document",
@@ -571,9 +574,29 @@
     "copied": "Copied"
   },
   "sticker": {
-    "panel": "Stickers",
-    "recent": "Last used",
-    "any": "Any emoji"
+    "panel": "Stamps",
+    "ink": "Ink",
+    "word": "Text",
+    "stamp": {
+      "yes": "Yes",
+      "no": "No",
+      "maybe": "Maybe",
+      "love": "Love",
+      "more": "More",
+      "less": "Less",
+      "question": "Question",
+      "important": "Important",
+      "idea": "Idea",
+      "change": "Change",
+      "look": "Look",
+      "here": "Here",
+      "top_pick": "Top pick",
+      "one": "1",
+      "two": "2",
+      "three": "3",
+      "on_hold": "On hold",
+      "date": "Today"
+    }
   },
   "export": {
     "title": "Export",

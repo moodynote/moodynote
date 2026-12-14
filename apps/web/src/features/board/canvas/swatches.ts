@@ -1,7 +1,7 @@
-import { asDataMap, createElement, ELEMENT_FIELD, updateElement } from '@moodynote/board-doc';
+import { asDataMap, createElement, ELEMENT_FIELD } from '@moodynote/board-doc';
 import type { AssetId, ElementId } from '@moodynote/shared-types';
 import type * as Y from 'yjs';
-import { setElementData, type CanvasElement } from './elements';
+import { resizeElement, setElementData, type CanvasElement } from './elements';
 import type { Point } from './geometry';
 import type { Size } from './sizing';
 
@@ -65,9 +65,7 @@ export const setSwatchColors = (
   const layout = swatchLayout(kept.length);
   doc.transact(() => {
     setElementData(doc, element.id, { colors: kept });
-    updateElement(doc, element.id, {
-      width: Math.round((element.height * layout.width) / layout.height),
-    });
+    resizeElement(doc, element.id, (element.height * layout.width) / layout.height, element.height);
   });
 };
 

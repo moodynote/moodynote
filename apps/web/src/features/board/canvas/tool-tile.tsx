@@ -1,5 +1,6 @@
 import { cn } from '@moodynote/ui';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { CanvasTool } from './drawing';
 
 // Drawn here because the icon library is a lazy chunk and the tray shows as a board opens.
@@ -24,6 +25,7 @@ export const Tile = ({
   glyph,
   selected,
   hint,
+  shortcut,
   className,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -32,26 +34,48 @@ export const Tile = ({
   glyph: ReactNode;
   selected?: boolean;
   hint?: string;
-}) => (
-  <button
-    aria-label={name ?? label}
-    aria-pressed={selected}
-    className={cn(
-      'flex h-12 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-tool',
-      'text-foreground-muted transition-colors hover:bg-surface-muted hover:text-foreground',
-      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-      'disabled:pointer-events-none disabled:opacity-50',
-      selected === true && 'bg-accent/15 text-accent hover:text-accent',
-      className,
-    )}
-    title={hint ?? name ?? label}
-    type="button"
-    {...props}
-  >
-    {glyph}
-    <span className="text-[11px] leading-none tracking-tight">{label}</span>
-  </button>
-);
+  shortcut?: string;
+}) => {
+  const { t } = useTranslation();
+  const keyCap = shortcut?.toUpperCase();
+  const title = name ?? label;
+
+  return (
+    <button
+      aria-keyshortcuts={keyCap}
+      aria-label={title}
+      aria-pressed={selected}
+      className={cn(
+        'group relative flex h-12 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-tool',
+        'text-foreground-muted transition-colors hover:bg-surface-muted hover:text-foreground',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+        'disabled:pointer-events-none disabled:opacity-50',
+        selected === true && 'bg-accent/15 text-accent hover:text-accent',
+        className,
+      )}
+      title={
+        hint ?? (keyCap === undefined ? title : t('tile.shortcut', { name: title, key: keyCap }))
+      }
+      type="button"
+      {...props}
+    >
+      {glyph}
+      {keyCap !== undefined && (
+        <span
+          aria-hidden
+          className={cn(
+            'absolute right-1.5 top-1.5 text-[10px] leading-none transition-opacity',
+            'group-hover:opacity-100 [@media(pointer:coarse)]:hidden',
+            selected !== true && 'opacity-60',
+          )}
+        >
+          {keyCap}
+        </span>
+      )}
+      <span className="text-[11px] leading-none tracking-tight">{label}</span>
+    </button>
+  );
+};
 
 export const PLACE_GLYPH = {
   note: (
@@ -114,7 +138,29 @@ export const HISTORY_GLYPH = {
   ),
 } as const;
 
-export const TOOL_KEYS: Record<Exclude<CanvasTool, 'select'>, string> = {
+export type PlacedCard = keyof typeof PLACE_GLYPH;
+
+export const PLACE_NAME = {
+  note: 'board.addNote',
+  board: 'board.addBoard',
+  link: 'link.add',
+  frame: 'frame.add',
+  image: 'board.addImage',
+  file: 'board.addFile',
+  swatch: 'board.addSwatch',
+} as const satisfies Record<PlacedCard, string>;
+
+export const PLACE_KEYS: Readonly<Record<PlacedCard, string>> = {
+  note: 'n',
+  board: 'b',
+  link: 'u',
+  frame: 'f',
+  image: 'i',
+  file: 'a',
+  swatch: 'w',
+};
+
+export const TOOL_KEYS: Readonly<Record<Exclude<CanvasTool, 'select'>, string>> = {
   arrow: 'c',
   pen: 'p',
   marker: 'm',

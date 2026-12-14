@@ -44,10 +44,9 @@ const TOOL_GLYPH: Record<Exclude<CanvasTool, 'select'>, ReactNode> = {
   line: <path d="M5 19 19 5" />,
   sticker: (
     <>
-      <path d="M20 12A8 8 0 1 0 12 20" />
-      <path d="M12 20v-3a5 5 0 0 1 5-5h3z" />
-      <path d="M9 9.5h.01M14 9.5h.01" strokeWidth={2.5} />
-      <path d="M8.5 14c.6.8 1.4 1.2 2.5 1.2" />
+      <path d="M10 13c0-3-1.5-4-1.5-6a3.5 3.5 0 0 1 7 0c0 2-1.5 3-1.5 6" />
+      <path d="M5 17v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2z" />
+      <path d="M6 20.5h12" />
     </>
   ),
   eraser: (
@@ -109,33 +108,35 @@ export const CanvasTools = ({
 
   return (
     <>
-      {(offeredEntries ?? TOOLBAR_ENTRIES).map((option) =>
-        isGroup(option) ? (
-          <Tile
-            glyph={
-              <Glyph>
-                {TOOL_GLYPH[heldGroup === option ? (tool as ModalTool) : lastToolOfGroup[option]]}
-              </Glyph>
-            }
-            key={option}
-            label={t(`canvas.group.${option}`)}
-            onClick={() => onTool(heldGroup === option ? 'select' : lastToolOfGroup[option])}
-            selected={heldGroup === option}
-          />
-        ) : (
+      {(offeredEntries ?? TOOLBAR_ENTRIES).map((option) => {
+        if (isGroup(option)) {
+          const shown = heldGroup === option ? (tool as ModalTool) : lastToolOfGroup[option];
+          return (
+            <Tile
+              glyph={<Glyph>{TOOL_GLYPH[shown]}</Glyph>}
+              hint={t('tile.shortcut', {
+                name: t(`canvas.tool.${shown}`),
+                key: TOOL_KEYS[shown].toUpperCase(),
+              })}
+              key={option}
+              label={t(`canvas.group.${option}`)}
+              onClick={() => onTool(heldGroup === option ? 'select' : shown)}
+              selected={heldGroup === option}
+              shortcut={TOOL_KEYS[shown]}
+            />
+          );
+        }
+        return (
           <Tile
             glyph={<Glyph>{TOOL_GLYPH[option]}</Glyph>}
-            hint={t('tile.shortcut', {
-              name: t(`canvas.tool.${option}`),
-              key: TOOL_KEYS[option].toUpperCase(),
-            })}
             key={option}
             label={t(`canvas.tool.${option}`)}
             onClick={() => onTool(tool === option ? 'select' : option)}
             selected={tool === option}
+            shortcut={TOOL_KEYS[option]}
           />
-        ),
-      )}
+        );
+      })}
     </>
   );
 };

@@ -16,8 +16,9 @@ import {
 import type { AssetId, ElementId, ElementType } from '@moodynote/shared-types';
 import { DEFAULT_NOTE_COLOR, paperColor } from '@moodynote/ui';
 import type * as Y from 'yjs';
-import type { Ends } from './geometry';
-import { LINK_SIZE, MIN_ELEMENT_SIDE } from './sizing';
+import type { Ends, Point, Size } from './geometry';
+import { resizedInPlace } from './rotation';
+import { LINK_SIZE } from './sizing';
 
 export const NOTE_WIDTH = 220;
 export const NOTE_HEIGHT = 160;
@@ -31,6 +32,8 @@ export type CanvasElement = {
   y: number;
   width: number;
   height: number;
+  /** In radians, about the middle. */
+  rotation: number;
   index: string;
   locked: boolean;
   tags: readonly string[];
@@ -64,6 +67,7 @@ export const readElements = (doc: Y.Doc): CanvasElement[] => {
       y: asNumber(node.get(ELEMENT_FIELD.y), 0),
       width: asNumber(node.get(ELEMENT_FIELD.width), NOTE_WIDTH),
       height: asNumber(node.get(ELEMENT_FIELD.height), NOTE_HEIGHT),
+      rotation: asNumber(node.get(ELEMENT_FIELD.rotation), 0),
       index: asString(node.get(ELEMENT_FIELD.index), ''),
       locked: node.get(ELEMENT_FIELD.locked) === true,
       tags: readTags(node.get(ELEMENT_FIELD.tags)),
@@ -156,7 +160,12 @@ export const attachImage = (
       },
       'upload',
     );
-    updateElement(doc, id, { width: size.width, height: size.height }, 'upload');
+    updateElement(
+      doc,
+      id,
+      resizePatch(doc, id, { width: size.width, height: size.height }),
+      'upload',
+    );
   }, 'upload');
 };
 
@@ -178,11 +187,28 @@ export const moveElement = (doc: Y.Doc, id: ElementId, x: number, y: number): vo
   updateElement(doc, id, { x: Math.round(x), y: Math.round(y) });
 };
 
+export const rotateElement = (doc: Y.Doc, id: ElementId, rotation: number): void => {
+  updateElement(doc, id, { rotation });
+};
+
+const resizePatch = (doc: Y.Doc, id: ElementId, size: Size): Size & Partial<Point> => {
+  const node = getElementNode(doc, id);
+  const rotation = asNumber(node?.get(ELEMENT_FIELD.rotation), 0);
+  if (node === null || rotation === 0) return size;
+
+  const box = {
+    x: asNumber(node.get(ELEMENT_FIELD.x), 0),
+    y: asNumber(node.get(ELEMENT_FIELD.y), 0),
+    width: asNumber(node.get(ELEMENT_FIELD.width), size.width),
+    height: asNumber(node.get(ELEMENT_FIELD.height), size.height),
+    rotation,
+  };
+  return { ...size, ...resizedInPlace(box, size) };
+};
+
 export const resizeElement = (doc: Y.Doc, id: ElementId, width: number, height: number): void => {
-  updateElement(doc, id, {
-    width: Math.round(Math.max(MIN_ELEMENT_SIDE, width)),
-    height: Math.round(Math.max(MIN_ELEMENT_SIDE, height)),
-  });
+  const size = { width: Math.round(width), height: Math.round(height) };
+  updateElement(doc, id, resizePatch(doc, id, size));
 };
 
 export const fitElement = (
@@ -190,7 +216,8 @@ export const fitElement = (
   id: ElementId,
   size: { width: number; height: number },
 ): void => {
-  updateElement(doc, id, { width: size.width, height: size.height }, 'fit');
+  const { width, height } = size;
+  updateElement(doc, id, resizePatch(doc, id, { width, height }), 'fit');
 };
 
 export const LINK_WIDTH = LINK_SIZE.width;

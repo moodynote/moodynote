@@ -61,15 +61,18 @@ export const inkLabelBackground = (hex: string): string =>
 /** The default light accent as a stored value, since a CSS variable means nothing in a document. */
 export const STORED_ACCENT_COLOR = '#0e6a62';
 
-export const paperTilt = (id: string, maxDegrees = 0.6): number => {
+/** Between -1 and 1, and the same on every device that asks for the same id. */
+export const steadyFraction = (id: string): number => {
   let hash = 0;
   for (let index = 0; index < id.length; index += 1) {
     hash = (hash * 31 + id.charCodeAt(index)) | 0;
   }
 
-  const normalised = (Math.abs(hash) % 201) / 200;
-  return Math.round((normalised * 2 - 1) * maxDegrees * 100) / 100;
+  return ((Math.abs(hash) % 201) / 200) * 2 - 1;
 };
+
+export const paperTilt = (id: string, maxDegrees = 0.6): number =>
+  Math.round(steadyFraction(id) * maxDegrees * 100) / 100;
 
 /** Durations and delays in milliseconds, turns in degrees, drops in pixels. */
 export const MOTION = {

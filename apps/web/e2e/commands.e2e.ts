@@ -3,6 +3,11 @@ import { expect, openCanvas, waitUntilSaved, test, typeInNote } from './support'
 test.describe('commands', () => {
   test('the palette runs what the board offers, and the keys do the same', async ({ page }) => {
     await openCanvas(page);
+    // Listened for from the start: a listener added beside the key press can miss it.
+    let choosersOpened = 0;
+    page.on('filechooser', () => {
+      choosersOpened += 1;
+    });
     const surface = page.locator('.canvas-surface');
     const field = page.getByRole('combobox', { name: 'Search boards, cards and actions' });
     const zoomLevel = page.getByRole('button', { name: /^\d+%$/ });
@@ -53,6 +58,30 @@ test.describe('commands', () => {
     await page.keyboard.press('Delete');
     await expect(frames).toHaveCount(framesBefore);
 
+    const swatches = page.locator('[data-element-type="color_swatch"]');
+    const swatchesBefore = await swatches.count();
+    await page.keyboard.press('w');
+    await expect(swatches).toHaveCount(swatchesBefore + 1);
+    await page.keyboard.press('Delete');
+    await expect(swatches).toHaveCount(swatchesBefore);
+
+    for (const [key, label] of [
+      ['b', 'Board title'],
+      ['u', 'Link address'],
+    ] as const) {
+      await page.keyboard.press(key);
+      const draft = page.getByRole('textbox', { name: label });
+      await expect(draft).toBeFocused();
+      await expect(draft).toHaveValue('');
+      await page.keyboard.press('Escape');
+      await expect(draft).toHaveCount(0);
+    }
+
+    for (const [index, key] of ['i', 'a'].entries()) {
+      await page.keyboard.press(key);
+      await expect.poll(() => choosersOpened).toBe(index + 1);
+    }
+
     await page.keyboard.press('n');
     await expect(page.locator('[contenteditable="true"]')).toBeFocused();
     await typeInNote(page, 'Keyed in');
@@ -65,6 +94,18 @@ test.describe('commands', () => {
     await expect(zoomLevel).toHaveText('100%');
     await page.keyboard.press('Delete');
     await expect(note).toHaveCount(0);
+
+    const draw = page.getByRole('button', { name: 'Draw' });
+    for (const [key, title] of [
+      ['m', 'Marker · M'],
+      ['p', 'Pen · P'],
+    ] as const) {
+      await page.keyboard.press(key);
+      await page.keyboard.press('Escape');
+      await expect(draw).toHaveAttribute('aria-pressed', 'false');
+      await expect(draw).toHaveAttribute('title', title);
+      await expect(draw.getByText(key.toUpperCase(), { exact: true })).toBeVisible();
+    }
 
     const shortcutList = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await page.keyboard.press('?');

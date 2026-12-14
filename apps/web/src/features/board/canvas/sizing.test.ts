@@ -89,11 +89,16 @@ describe('sizingPolicy', () => {
     expect(sizingPolicy('hologram' as ElementType, null)).toEqual({ kind: 'content' });
   });
 
-  it('keeps a sticker square, and never smaller than an emoji can be read at', () => {
+  it('keeps a sticker square, and never smaller than it can be read at', () => {
     const policy = sizingPolicy('sticker', null);
     expect(policy).toEqual({ kind: 'aspect', ratio: 1, floor: STICKER_MIN_SIZE });
     expect(clampSize(policy, { width: 200, height: 120 })).toEqual({ width: 160, height: 160 });
     expect(clampSize(policy, { width: 4, height: 4 })).toEqual(STICKER_MIN_SIZE);
+  });
+
+  it('keeps a stamped word in the shape of its frame', () => {
+    const policy = sizingPolicy('sticker', { width: 120, height: 60 });
+    expect(clampSize(policy, { width: 4, height: 4 })).toEqual({ width: 64, height: 32 });
   });
 
   it('gives a drawing no say in its own size', () => {

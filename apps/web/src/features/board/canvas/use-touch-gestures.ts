@@ -105,6 +105,7 @@ export const useTouchGestures = (
       const id = (card?.getAttribute('data-element-id') ?? null) as ElementId | null;
       const role = touchRole({
         onBoard,
+        onHandle: (target?.closest('[data-handle]') ?? null) !== null,
         toolInHand: latestHandlers.current.toolInHand(),
         elementSelected: id === null ? null : latestHandlers.current.isSelected(id),
       });

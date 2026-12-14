@@ -27,9 +27,10 @@ import {
   type Arrow,
   type ArrowEnd,
 } from './arrows';
-import { addNote, moveElement, readElements, type CanvasElement } from './elements';
+import { addNote, moveElement, readElements, rotateElement, type CanvasElement } from './elements';
 import { ANCHOR_SIDES, type AnchorSide, type Ends, type Rect } from './geometry';
 import { createHistory, holdSteps, releaseSteps } from './history';
+import { unrotated } from './rotation';
 
 const BOARD = '11111111-1111-4111-8111-111111111111' as BoardId;
 
@@ -213,6 +214,54 @@ describe('an end left dynamic', () => {
     const ends = onlyArrow(board(doc)).ends;
     expect((ends?.to.x ?? 0) - (ends?.from.x ?? 0)).toBeGreaterThan(0);
     expect((ends?.to.y ?? 0) - (ends?.from.y ?? 0)).toBeGreaterThan(0);
+  });
+});
+
+describe('a rotated card', () => {
+  it('holds a connector at its drawn edge', () => {
+    const { doc, left, right } = twoNotes();
+    join(doc, loose(left), loose(right));
+    const straight = onlyArrow(board(doc)).ends;
+    rotateElement(doc, left, Math.PI / 2);
+    const upright = onlyArrow(board(doc)).ends;
+
+    expect(upright?.fromSide).toBe('right');
+    expect(upright?.from.y).toBeCloseTo(straight?.from.y ?? 0, 6);
+    expect((straight?.from.x ?? 0) - (upright?.from.x ?? 0)).toBeCloseTo(30, 6);
+  });
+
+  it('is found where it is drawn, and not where it was', () => {
+    const { doc, left } = twoNotes();
+    rotateElement(doc, left, Math.PI / 2);
+    const elements = board(doc);
+
+    expect(elementUnder(elements, { x: 110, y: -20 })?.id).toBe(left);
+    expect(elementUnder(elements, { x: 10, y: 80 })).toBeNull();
+  });
+
+  it('joined to itself keeps the loop outside', () => {
+    for (let degrees = -165; degrees <= 180; degrees += 15) {
+      for (const from of ANCHOR_SIDES) {
+        for (const to of ANCHOR_SIDES) {
+          if (from === to) continue;
+
+          const { doc, left } = twoNotes();
+          rotateElement(doc, left, (degrees * Math.PI) / 180);
+          join(doc, held(left, from), held(left, to));
+
+          const elements = board(doc);
+          const arrow = onlyArrow(elements);
+          const card = find(elements, left);
+          const inside = arrowPolyline(readArrow(arrow)!, arrow.ends!).filter((point) =>
+            covers(card, unrotated(card, point)),
+          );
+
+          expect(`${degrees} ${from}->${to}: ${inside.length} inside`).toBe(
+            `${degrees} ${from}->${to}: 0 inside`,
+          );
+        }
+      }
+    }
   });
 });
 
