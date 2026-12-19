@@ -196,7 +196,7 @@ export const HistoryPanel = ({
     <aside
       data-board-panel
       aria-label={t('history.title')}
-      className="pointer-events-auto absolute bottom-24 right-3 top-3 z-[var(--z-chrome)] flex w-80 animate-panel-in flex-col rounded-panel bg-surface shadow-floating group-data-[state=closed]/presence:animate-panel-out"
+      className="pointer-events-auto absolute bottom-24 right-3 top-3 z-[var(--z-chrome)] flex w-80 max-sm:left-3 max-sm:w-auto animate-panel-in flex-col rounded-panel bg-surface shadow-floating group-data-[state=closed]/presence:animate-panel-out"
       onPointerDown={(event) => event.stopPropagation()}
     >
       <header className="flex items-center justify-between border-b border-border px-4 py-2">

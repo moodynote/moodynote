@@ -83,19 +83,19 @@ export const WorkspaceSwitcher = ({
           aria-label={t('workspace.switcherLabel', {
             name: currentWorkspace?.name ?? t('workspace.none'),
           })}
-          className="group h-8 gap-0.5 pl-1 pr-1"
+          className="group h-8 gap-0.5 pl-1 pr-1 max-sm:h-11 max-sm:min-w-11 max-sm:rounded-control"
           title={currentWorkspace?.name}
         >
           {currentWorkspace !== undefined ? (
             <WorkspaceFace
-              className="size-6"
+              className="size-6 max-sm:size-9 max-sm:rounded-[0.5625rem] max-sm:[&_svg]:size-5.5"
               icon={faceOf(currentWorkspace)}
               tint={currentWorkspace.iconColor}
             />
           ) : (
             <span className="px-1 text-sm text-foreground-muted">{t('workspace.none')}</span>
           )}
-          <Chevron className="transition-transform group-data-[state=open]:rotate-180" />
+          <Chevron className="transition-transform group-data-[state=open]:rotate-180 max-sm:hidden" />
         </MenuTriggerButton>
       }
     >

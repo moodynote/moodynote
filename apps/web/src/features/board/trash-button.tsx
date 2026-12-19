@@ -5,6 +5,23 @@ import { useCommands } from '../commands/commands';
 import { useWorkspaces } from '../workspace/use-workspaces';
 import { useTrashPanel } from './use-card-trash';
 
+export const TrashGlyph = () => (
+  <svg
+    aria-hidden="true"
+    className="size-4"
+    fill="none"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={1.5}
+    viewBox="0 0 24 24"
+  >
+    <path d="M5 7h14M10 7V5h4v2" />
+    <path d="M7 7l1 12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-12" />
+    <path d="M10.5 11v5M13.5 11v5" />
+  </svg>
+);
+
 export const TrashButton = ({ workspaceId }: { workspaceId: WorkspaceId }) => {
   const { t } = useTranslation();
   const isOpen = useTrashPanel((state) => state.open);
@@ -43,20 +60,7 @@ export const TrashButton = ({ workspaceId }: { workspaceId: WorkspaceId }) => {
       title={t('trash.title')}
       type="button"
     >
-      <svg
-        aria-hidden="true"
-        className="size-4"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.5}
-        viewBox="0 0 24 24"
-      >
-        <path d="M5 7h14M10 7V5h4v2" />
-        <path d="M7 7l1 12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-12" />
-        <path d="M10.5 11v5M13.5 11v5" />
-      </svg>
+      <TrashGlyph />
       <span className="max-md:hidden">{t('trash.title')}</span>
     </button>
   );

@@ -7,9 +7,11 @@ import { useWorkspaces } from './use-workspaces';
 export const FavoriteStar = ({
   boardId,
   workspaceId,
+  className,
 }: {
   boardId: BoardId;
   workspaceId: WorkspaceId;
+  className?: string;
 }) => {
   const { t } = useTranslation();
   const workspaces = useWorkspaces();
@@ -34,6 +36,7 @@ export const FavoriteStar = ({
         'hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2',
         'focus-visible:outline-accent',
         isShownStarred ? 'text-accent' : 'text-foreground-muted hover:text-foreground',
+        className,
       )}
       onClick={() =>
         toggle.mutate({

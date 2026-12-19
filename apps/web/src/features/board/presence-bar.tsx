@@ -10,7 +10,7 @@ const MAX_FACES = 4;
 const countBadgeClass =
   'flex size-7 items-center justify-center rounded-full bg-surface-muted text-xs text-foreground-muted shadow-well';
 
-const PresentGlyph = () => (
+export const PresentGlyph = () => (
   <svg
     aria-hidden="true"
     className="size-4"
@@ -27,7 +27,7 @@ const PresentGlyph = () => (
   </svg>
 );
 
-const StopGlyph = () => (
+export const StopGlyph = () => (
   <svg aria-hidden="true" className="size-4" fill="currentColor" viewBox="0 0 24 24">
     <rect height="12" rx="2" width="12" x="6" y="6" />
   </svg>
@@ -126,10 +126,10 @@ export const PresentButton = () => {
       className={cn(
         'flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-item px-2 text-sm',
         'transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
-        'focus-visible:outline-accent',
+        'focus-visible:outline-accent max-sm:h-11 max-sm:min-w-11',
         isPresenting
           ? 'bg-accent/15 text-accent'
-          : 'text-foreground-muted hover:bg-surface-muted hover:text-foreground',
+          : 'text-foreground-muted hover:bg-surface-muted hover:text-foreground max-sm:hidden',
       )}
       onClick={togglePresenting}
       title={label}

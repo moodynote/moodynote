@@ -18,6 +18,28 @@ const Glyph = ({ children }: { children: ReactNode }) => (
   </svg>
 );
 
+export const ZOOM_GLYPH = {
+  out: (
+    <Glyph>
+      <path d="M6 12h12" />
+    </Glyph>
+  ),
+  in: (
+    <Glyph>
+      <path d="M12 6v12" />
+      <path d="M6 12h12" />
+    </Glyph>
+  ),
+  fit: (
+    <Glyph>
+      <path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5V9" />
+      <path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9" />
+      <path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15" />
+      <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
+    </Glyph>
+  ),
+} as const;
+
 export const ZoomControls = ({
   scale,
   view,
@@ -45,9 +67,7 @@ export const ZoomControls = ({
   return (
     <div className="flex items-center gap-0.5 rounded-group bg-surface p-1 shadow-floating">
       <Button aria-label={t('board.zoomOut')} onClick={onOut} size="icon-sm" variant="ghost">
-        <Glyph>
-          <path d="M6 12h12" />
-        </Glyph>
+        {ZOOM_GLYPH.out}
       </Button>
 
       <button
@@ -60,19 +80,11 @@ export const ZoomControls = ({
       </button>
 
       <Button aria-label={t('board.zoomIn')} onClick={onIn} size="icon-sm" variant="ghost">
-        <Glyph>
-          <path d="M12 6v12" />
-          <path d="M6 12h12" />
-        </Glyph>
+        {ZOOM_GLYPH.in}
       </Button>
 
       <Button aria-label={t('board.zoomFit')} onClick={onFit} size="icon-sm" variant="ghost">
-        <Glyph>
-          <path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5V9" />
-          <path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9" />
-          <path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15" />
-          <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
-        </Glyph>
+        {ZOOM_GLYPH.fit}
       </Button>
 
       <Button

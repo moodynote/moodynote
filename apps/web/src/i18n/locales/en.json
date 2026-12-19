@@ -229,6 +229,8 @@
     "zoomOut": "Zoom out",
     "zoomReset": "Back to 100%",
     "zoomFit": "Zoom to fit",
+    "zoom": "Zoom",
+    "menu": "Board menu",
     "viewSettings": "Grid",
     "dotGrid": "Dot grid",
     "snapToGrid": "Snap to grid",

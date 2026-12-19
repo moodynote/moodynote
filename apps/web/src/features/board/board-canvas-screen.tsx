@@ -7,6 +7,7 @@ import {
   restoreElements,
   setViewSettings,
   snapshotElements,
+  type BoardViewSettings,
 } from '@moodynote/board-doc';
 import {
   hasWorkspaceRole,
@@ -78,7 +79,8 @@ import {
 } from './canvas/arrows';
 import { heldClipping, holdClipping } from './canvas/clipboard';
 import { CanvasTools } from './canvas/canvas-tools';
-import { Toolbar } from './canvas/toolbar';
+import { Toolbar, type ToolbarProps } from './canvas/toolbar';
+import { BoardMenu } from './phone/board-menu';
 import { Minimap } from './canvas/minimap';
 import { VideoOverlay } from './canvas/video-view';
 import {
@@ -218,6 +220,7 @@ import { ALIGN_REACH_PX, alignedToNeighbours, type Guide } from './canvas/alignm
 import { DraftPlacement, type Draft } from './canvas/draft-placement';
 import { PLACE_KEYS, PLACE_NAME, TOOL_KEYS, type PlacedCard } from './canvas/tool-tile';
 import { useBoardStatus } from '../../shell/board-status-store';
+import { useIsPhone } from '../../shell/use-is-phone';
 import { useDragToPlace } from './canvas/use-drag-to-place';
 import { useDrawing } from './canvas/use-drawing';
 import { useLaser } from './canvas/use-laser';
@@ -304,6 +307,8 @@ const ARRIVAL_SIZE: Record<Arrival['as'], Size> = {
 
 const HANDLE_REACH_PX = 10;
 
+const ZOOM_STEP = 1.25;
+
 const assetDimensions = (asset: Asset): { width: number; height: number } | null =>
   asset.metadata.width != null && asset.metadata.height != null
     ? { width: asset.metadata.width, height: asset.metadata.height }
@@ -317,6 +322,7 @@ export const BoardCanvasScreen = () => {
   const boardId = params.boardId as BoardId | undefined;
   useMarkOpened(boardId);
 
+  const isPhone = useIsPhone();
   const surface = useRef<HTMLDivElement>(null);
   const imagePicker = useRef<HTMLInputElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
@@ -451,7 +457,9 @@ export const BoardCanvasScreen = () => {
   const [editingElementId, setEditingElementId] = useState<ElementId | null>(null);
   const user = useSession((state) => state.user);
   const workspaces = useWorkspaces();
-  const role = workspaces.data?.find((workspace) => workspace.id === workspaceId)?.role ?? null;
+  const workspace = workspaces.data?.find((entry) => entry.id === workspaceId);
+  const role = workspace?.role ?? null;
+  const isRootBoard = workspace?.rootBoardId === boardId;
   const [versionPreview, setVersionPreview] = useState<{
     version: BoardVersion;
     doc: Y.Doc;
@@ -757,8 +765,7 @@ export const BoardCanvasScreen = () => {
         setSelection([]);
         setEditingElementId(null);
         useFollowStore.getState().set({ follow: NOT_FOLLOWING });
-        if (window.matchMedia('(max-width: 639px)').matches)
-          useHistoryPanel.getState().setOpen(false);
+        if (isPhone) useHistoryPanel.getState().setOpen(false);
       })
       .catch(() => undefined);
   };
@@ -1836,8 +1843,8 @@ export const BoardCanvasScreen = () => {
 
   const keyActions = {
     zoom: (which: ZoomAction) => {
-      if (which === 'in') zoomBy(1.25);
-      else if (which === 'out') zoomBy(1 / 1.25);
+      if (which === 'in') zoomBy(ZOOM_STEP);
+      else if (which === 'out') zoomBy(1 / ZOOM_STEP);
       else if (which === 'reset') zoomTo(1);
       else zoomToFit(boundsOf(elements));
     },
@@ -1974,6 +1981,53 @@ export const BoardCanvasScreen = () => {
       />
     );
   }
+
+  const toolbarProps: ToolbarProps = {
+    arrowStyle,
+    canRedo,
+    canUndo,
+    ink: toolInk,
+    onArrowStyle: (patch) => setArrowStyle((current) => ({ ...current, ...patch })),
+    onColor: (hex) => {
+      if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], color: hex } });
+    },
+    onRedo: redo,
+    onSize: (size) => {
+      if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], size } });
+    },
+    onStamp: (held) => placeStamp(held, null),
+    onStampPad: (pad) => {
+      setStampPad(pad);
+      saveStampPad(pad);
+    },
+    onTool: chooseTool,
+    onUndo: undo,
+    pendingUploadCount: upload.pendingCount,
+    placements,
+    stampDrag: stampDrag.handlers,
+    stampPad,
+    stampPanel,
+    tool,
+  };
+  const changeView = readOnly
+    ? undefined
+    : (patch: Partial<BoardViewSettings>) => {
+        if (doc !== null) setViewSettings(doc, patch);
+      };
+  const fitBoard = () => zoomToFit(boundsOf(elements));
+  const minimap = (
+    <Presence present={isMinimapShown}>
+      {isMinimapShown && (
+        <Minimap
+          elements={elements}
+          onCentre={centreOn}
+          onPanBy={panBy}
+          surface={surface}
+          viewport={viewport}
+        />
+      )}
+    </Presence>
+  );
 
   return (
     <MentionDirectoryProvider value={mentionDirectory} workspaceId={workspaceId}>
@@ -2668,37 +2722,6 @@ export const BoardCanvasScreen = () => {
           )}
 
           {!readOnly && (
-            <Toolbar
-              arrowStyle={arrowStyle}
-              bar={toolbar}
-              canRedo={canRedo}
-              canUndo={canUndo}
-              ink={toolInk}
-              onArrowStyle={(patch) => setArrowStyle((current) => ({ ...current, ...patch }))}
-              onColor={(hex) => {
-                if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], color: hex } });
-              }}
-              onRedo={redo}
-              onSize={(size) => {
-                if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], size } });
-              }}
-              onStampPad={(pad) => {
-                setStampPad(pad);
-                saveStampPad(pad);
-              }}
-              onTool={chooseTool}
-              onUndo={undo}
-              stampDrag={stampDrag.handlers}
-              stampPad={stampPad}
-              stampPanel={stampPanel}
-              onStamp={(held) => placeStamp(held, null)}
-              placements={placements}
-              tool={tool}
-              pendingUploadCount={upload.pendingCount}
-            />
-          )}
-
-          {!readOnly && (
             <ArrivalInputs
               filePicker={filePicker}
               imagePicker={imagePicker}
@@ -2717,6 +2740,7 @@ export const BoardCanvasScreen = () => {
             />
           )}
 
+          {!readOnly && <Toolbar {...toolbarProps} bar={toolbar} />}
           {readOnly && <ReaderTray onTool={chooseTool} tool={tool} />}
 
           {versionPreview === null ? (
@@ -2760,36 +2784,37 @@ export const BoardCanvasScreen = () => {
             className="absolute bottom-24 right-6 flex flex-col items-end gap-2 min-[1420px]:bottom-6"
             onPointerDown={(event) => event.stopPropagation()}
           >
-            <Presence present={isMinimapShown}>
-              {isMinimapShown && (
-                <Minimap
-                  elements={elements}
-                  onCentre={centreOn}
-                  onPanBy={panBy}
-                  surface={surface}
-                  viewport={viewport}
-                />
-              )}
-            </Presence>
+            {minimap}
             <ZoomControls
               isMinimapShown={isMinimapShown}
-              onFit={() => zoomToFit(boundsOf(elements))}
+              onFit={fitBoard}
               onMinimap={toggleMinimap}
-              onIn={() => zoomBy(1.25)}
-              onOut={() => zoomBy(1 / 1.25)}
+              onIn={() => zoomBy(ZOOM_STEP)}
+              onOut={() => zoomBy(1 / ZOOM_STEP)}
               onReset={() => zoomTo(1)}
-              onView={
-                readOnly
-                  ? undefined
-                  : (patch) => {
-                      if (doc !== null) setViewSettings(doc, patch);
-                    }
-              }
+              onView={changeView}
               scale={viewport.scale}
               view={view}
             />
           </div>
         </div>
+
+        {isPhone && (
+          <BoardMenu
+            boardId={boardId}
+            isMinimapShown={isMinimapShown}
+            onMinimap={toggleMinimap}
+            onView={changeView}
+            onZoomIn={() => zoomBy(ZOOM_STEP)}
+            onZoomOut={() => zoomBy(1 / ZOOM_STEP)}
+            onZoomReset={() => zoomTo(1)}
+            scale={viewport.scale}
+            title={isRootBoard ? (workspace?.name ?? '') : (path.data?.at(-1)?.title ?? '')}
+            view={view}
+            workspaceId={workspaceId}
+            workspaceName={isRootBoard ? null : (workspace?.name ?? null)}
+          />
+        )}
 
         {(Object.keys(placements) as PlacedCard[]).map((kind) => {
           const { point } = placements[kind];
