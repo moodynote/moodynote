@@ -1,13 +1,18 @@
 import {
   IMAGE_MIME_TYPES,
+  MAX_FILE_BYTES,
   MAX_IMAGE_BYTES,
+  MAX_VIDEO_BYTES,
   assetSchema,
   type Asset,
   type ImageMimeType,
   type WorkspaceId,
 } from '@moodynote/shared-types';
+import type { TFunction } from 'i18next';
 import { useCallback, useState } from 'react';
-import { apiRequest, apiUploadBytes, apiUploadFile } from '../../lib/api-client';
+import { ApiRequestError, apiRequest, apiUploadBytes, apiUploadFile } from '../../lib/api-client';
+import { errorMessage } from '../../lib/error-message';
+import { formatSize } from './canvas/files';
 
 const ACCEPTED_MIME_TYPES = new Set<string>(IMAGE_MIME_TYPES);
 
@@ -57,112 +62,97 @@ export const readDimensions = (file: File): Promise<{ width: number; height: num
     image.src = url;
   });
 
+export type UploadKind = 'image' | 'video' | 'file';
+
+const UPLOAD_LIMIT_BYTES: Record<UploadKind, number> = {
+  image: MAX_IMAGE_BYTES,
+  video: MAX_VIDEO_BYTES,
+  file: MAX_FILE_BYTES,
+};
+
+/** Why a file is not worth sending, or null when it can go. */
+export const uploadRefusal = (kind: UploadKind, file: File, t: TFunction): string | null => {
+  if (file.size === 0) return t('upload.empty');
+
+  const limitBytes = UPLOAD_LIMIT_BYTES[kind];
+  if (file.size > limitBytes) return t('upload.tooLarge', { limit: formatSize(limitBytes) });
+
+  return null;
+};
+
+export const uploadFailure = (error: unknown, t: TFunction): string =>
+  error instanceof ApiRequestError ? errorMessage(error, t) : t('upload.failed');
+
 export type UploadState = {
   pendingCount: number;
-  error: unknown;
-  sendImage: (workspaceId: WorkspaceId, file: File) => Promise<Asset | null>;
-  sendFile: (workspaceId: WorkspaceId, file: File) => Promise<Asset | null>;
-  sendVideo: (workspaceId: WorkspaceId, file: File) => Promise<Asset | null>;
+  sendImage: (workspaceId: WorkspaceId, file: File) => Promise<Asset>;
+  sendFile: (workspaceId: WorkspaceId, file: File) => Promise<Asset>;
+  sendVideo: (workspaceId: WorkspaceId, file: File) => Promise<Asset>;
   sendUrl: (workspaceId: WorkspaceId, url: string) => Promise<Asset | null>;
 };
 
 export const useUpload = (): UploadState => {
   const [pendingCount, setPending] = useState(0);
-  const [error, setError] = useState<unknown>(null);
+
+  const countPending = useCallback(async (send: () => Promise<Asset>): Promise<Asset> => {
+    setPending((count) => count + 1);
+    try {
+      return await send();
+    } finally {
+      setPending((count) => Math.max(0, count - 1));
+    }
+  }, []);
 
   const sendImage = useCallback(
-    async (workspaceId: WorkspaceId, file: File): Promise<Asset | null> => {
-      if (!isUploadableImage(file)) return null;
-
-      setPending((count) => count + 1);
-
-      try {
+    (workspaceId: WorkspaceId, file: File) =>
+      countPending(async () => {
         const bytes = await file.arrayBuffer();
         const query = new URLSearchParams({ workspaceId, filename: file.name });
 
-        const asset = await apiUploadBytes(
-          `/assets?${query.toString()}`,
-          new Uint8Array(bytes),
-          assetSchema,
-        );
-        setError(null);
-        return asset;
-      } catch (cause: unknown) {
-        setError(cause);
-        return null;
-      } finally {
-        setPending((count) => Math.max(0, count - 1));
-      }
-    },
-    [],
+        return apiUploadBytes(`/assets?${query.toString()}`, new Uint8Array(bytes), assetSchema);
+      }),
+    [countPending],
   );
 
   const sendFile = useCallback(
-    async (workspaceId: WorkspaceId, file: File): Promise<Asset | null> => {
-      setPending((count) => count + 1);
-
-      try {
+    (workspaceId: WorkspaceId, file: File) =>
+      countPending(async () => {
         const bytes = await file.arrayBuffer();
         const query = new URLSearchParams({ workspaceId, filename: file.name.slice(0, 255) });
-        const asset = await apiUploadBytes(
+
+        return apiUploadBytes(
           `/assets/files?${query.toString()}`,
           new Uint8Array(bytes),
           assetSchema,
         );
-        setError(null);
-        return asset;
-      } catch (cause: unknown) {
-        setError(cause);
-        return null;
-      } finally {
-        setPending((count) => Math.max(0, count - 1));
-      }
-    },
-    [],
-  );
-
-  const sendUrl = useCallback(
-    async (workspaceId: WorkspaceId, url: string): Promise<Asset | null> => {
-      setPending((count) => count + 1);
-
-      try {
-        const asset = await apiRequest('/assets/from-url', {
-          method: 'POST',
-          body: { workspaceId, url },
-          schema: assetSchema,
-        });
-        setError(null);
-        return asset;
-      } catch (cause: unknown) {
-        setError(cause);
-        return null;
-      } finally {
-        setPending((count) => Math.max(0, count - 1));
-      }
-    },
-    [],
+      }),
+    [countPending],
   );
 
   const sendVideo = useCallback(
-    async (workspaceId: WorkspaceId, file: File): Promise<Asset | null> => {
-      setPending((count) => count + 1);
-      try {
+    (workspaceId: WorkspaceId, file: File) =>
+      countPending(() => {
         const query = new URLSearchParams({
           workspaceId,
           filename: (file.name === '' ? 'video' : file.name).slice(0, 255),
         });
-        const asset = await apiUploadFile(`/assets/videos?${query.toString()}`, file, assetSchema);
-        setError(null);
-        return asset;
-      } catch (cause: unknown) {
-        setError(cause);
-        return null;
-      } finally {
-        setPending((count) => Math.max(0, count - 1));
-      }
-    },
-    [],
+
+        return apiUploadFile(`/assets/videos?${query.toString()}`, file, assetSchema);
+      }),
+    [countPending],
   );
 
-  return { pendingCount, error, sendImage, sendFile, sendVideo, sendUrl };
+  const sendUrl = useCallback(
+    (workspaceId: WorkspaceId, url: string) =>
+      countPending(() =>
+        apiRequest('/assets/from-url', {
+          method: 'POST',
+          body: { workspaceId, url },
+          schema: assetSchema,
+        }),
+      ).catch(() => null),
+    [countPending],
+  );
+
+  return { pendingCount, sendImage, sendFile, sendVideo, sendUrl };
 };

@@ -283,7 +283,10 @@ import {
   isUploadableImage,
   looksLikeImageUrl,
   readDimensions,
+  uploadFailure,
+  uploadRefusal,
   useUpload,
+  type UploadKind,
 } from './use-upload';
 
 const ARRIVAL_GAP = 16;
@@ -298,10 +301,15 @@ const ARROW_BOX_SETTLE_DELAY_MS = 400;
 // A screen point, a corner already in board coordinates, or null for the middle of the view.
 type Landing = Point | { corner: Point } | null;
 
-type Arrival = { as: 'image' | 'video' | 'file'; file: File };
+type Arrival = { as: UploadKind; file: File };
 
 const arrivalByType = (file: File): Arrival => ({
   as: isUploadableImage(file) ? 'image' : isVideoFile(file) ? 'video' : 'file',
+  file,
+});
+
+const pictureArrival = (file: File): Arrival => ({
+  as: isVideoFile(file) ? 'video' : 'image',
   file,
 });
 
@@ -1505,12 +1513,17 @@ export const BoardCanvasScreen = () => {
   };
 
   const placeArrivals = async (arrivals: readonly Arrival[], drop: Landing) => {
+    const refusals = arrivals.map(({ as, file }) => uploadRefusal(as, file, t));
+    const refusal = refusals.find((text) => text !== null);
+    if (refusal !== undefined) showToast({ text: refusal, failed: true });
+    const accepted = arrivals.filter((_, index) => refusals[index] === null);
+
     const targetDoc = doc;
-    const firstArrival = arrivals[0];
+    const firstArrival = accepted[0];
     if (targetDoc === null || workspaceId === undefined || firstArrival === undefined) return;
 
     const measuredArrivals = await Promise.all(
-      arrivals.map(async ({ as, file }) => ({
+      accepted.map(async ({ as, file }) => ({
         as,
         file,
         natural: as === 'image' ? await readDimensions(file) : null,
@@ -1562,12 +1575,16 @@ export const BoardCanvasScreen = () => {
         for (const { id, as, file, natural } of placedArrivals) {
           if (as !== kind) continue;
 
-          const asset = await sendByKind[kind](workspaceId, file);
-          if (asset === null) removeElement(targetDoc, id, 'upload');
-          else if (kind === 'image') {
-            attachImage(targetDoc, id, asset.id, natural ?? assetDimensions(asset));
-          } else if (kind === 'video') attachVideoUpload(targetDoc, id, asset.id);
-          else attachFile(targetDoc, id, asset.id);
+          try {
+            const asset = await sendByKind[kind](workspaceId, file);
+            if (kind === 'image') {
+              attachImage(targetDoc, id, asset.id, natural ?? assetDimensions(asset));
+            } else if (kind === 'video') attachVideoUpload(targetDoc, id, asset.id);
+            else attachFile(targetDoc, id, asset.id);
+          } catch (error: unknown) {
+            removeElement(targetDoc, id, 'upload');
+            showToast({ text: uploadFailure(error, t), failed: true });
+          }
 
           setFillingElementIds((current) => {
             const remaining = new Set(current);
@@ -2733,10 +2750,7 @@ export const BoardCanvasScreen = () => {
               filePicker={filePicker}
               imagePicker={imagePicker}
               onImages={(files) =>
-                void placeArrivals(
-                  files.map(arrivalByType).filter((arrival) => arrival.as !== 'file'),
-                  takeLanding('image'),
-                )
+                void placeArrivals(files.map(pictureArrival), takeLanding('image'))
               }
               onFiles={(files) =>
                 void placeArrivals(

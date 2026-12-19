@@ -425,6 +425,11 @@
     "uploading": "Uploading…",
     "interrupted": "This upload did not finish."
   },
+  "upload": {
+    "failed": "Upload failed",
+    "tooLarge": "Too large: {{limit}} at most",
+    "empty": "Empty file"
+  },
   "icon": {
     "choose": "Icon",
     "search": "Search icons",

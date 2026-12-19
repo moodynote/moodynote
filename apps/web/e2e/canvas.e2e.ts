@@ -569,6 +569,52 @@ test.describe('the canvas', () => {
   });
 
   // The first page of a PDF needs poppler in the API.
+  test('a file that cannot be uploaded says so', async ({ page }) => {
+    await openCanvas(page);
+    const cards = page.locator('[data-element-id]');
+    const choose = async (
+      button: string,
+      file: { name: string; mimeType: string; buffer: Buffer },
+    ) => {
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: button }).click();
+      await (await chooser).setFiles(file);
+    };
+
+    await choose('Add image', {
+      name: 'poster.png',
+      mimeType: 'image/png',
+      buffer: Buffer.alloc(25 * 1024 * 1024 + 1),
+    });
+    await expect(page.getByText('Too large: 25 MB at most')).toBeVisible();
+    await expect(cards).toHaveCount(0);
+
+    await choose('Add file', {
+      name: 'brief.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.alloc(0),
+    });
+    await expect(page.getByText('Empty file')).toBeVisible();
+    await expect(cards).toHaveCount(0);
+
+    await choose('Add image', {
+      name: 'brief.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Three fires, one tent'),
+    });
+    await expect(page.getByText('That file is not an image this instance accepts.')).toBeVisible();
+    await expect(cards).toHaveCount(0);
+
+    await page.route('**/api/assets/files*', (route) => route.abort('internetdisconnected'));
+    await choose('Add file', {
+      name: 'brief.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Three fires, one tent'),
+    });
+    await expect(page.getByText('Upload failed')).toBeVisible();
+    await expect(cards).toHaveCount(0);
+  });
+
   test('a file is a card that downloads, and a PDF shows its first page and opens in a tab', async ({
     page,
   }) => {
