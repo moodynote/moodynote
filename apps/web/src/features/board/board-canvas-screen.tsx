@@ -214,6 +214,8 @@ import {
   GroupOutline,
   GroupToolbar,
   SelectionToolbar,
+  type CardActions,
+  type GroupActions,
 } from './canvas/selection-toolbar';
 import { CONTAINER_SIZE, FILE_SIZE, VIDEO_SIZE, type Size } from './canvas/sizing';
 import { strokeOpacity, type Stroke, type StrokeTool } from './canvas/stroke';
@@ -2011,6 +2013,125 @@ export const BoardCanvasScreen = () => {
     stampPanel,
     tool,
   };
+  const cardActions: CardActions | null =
+    doc === null || selectedElement === null || selectedInAnotherHand || readOnly
+      ? null
+      : {
+          arrow: readArrow(selectedElement),
+          isBoardGone: isSelectedBoardGone,
+          boardFace: selectedBoardId === null ? null : (boardFaces?.get(selectedBoardId) ?? null),
+          boardTitle: selectedBoardId === null ? null : (boardTitles?.get(selectedBoardId) ?? null),
+          element: selectedElement,
+          // Writes check held at the press: the toolbar lingers after another hand takes the card.
+          onArrowStyle: (id, patch) => {
+            if (!held.has(id)) restyleArrow(doc, id, patch);
+          },
+          onExtract:
+            selectedElement.type === 'image' && elementAssetId(selectedElement) !== null
+              ? () => void extractColors(selectedElement)
+              : undefined,
+          onExport:
+            selectedElement.type === 'frame'
+              ? (format) => exportFrame(selectedElement, format)
+              : undefined,
+          onTemplate:
+            selectedElement.type === 'frame' && canEdit
+              ? () => keepAsTemplate.current(selectedElement)
+              : undefined,
+          tags:
+            selectedElement.type === 'arrow'
+              ? null
+              : selectedElement.type === 'container'
+                ? isSelectedBoardGone || selectedBoardId === null
+                  ? null
+                  : (boards.data?.find((entry) => entry.id === selectedBoardId)?.tags ?? [])
+                : selectedElement.tags,
+          tagSuggestions: workspaceTags.data ?? [],
+          onTags: (tags) => {
+            if (selectedElement.type === 'container') {
+              if (selectedBoardId !== null) {
+                setBoardTags.mutate({ boardId: selectedBoardId, tags });
+              }
+              return;
+            }
+            if (held.has(selectedElement.id)) return;
+            endStep();
+            updateElement(doc, selectedElement.id, { tags });
+          },
+          onSwatch: (id, colors) => {
+            const swatch = elements.find((element) => element.id === id);
+            if (swatch !== undefined && !held.has(id)) setSwatchColors(doc, swatch, colors);
+          },
+          onColor: (id, hex) => {
+            if (!held.has(id)) setElementData(doc, id, { color: hex });
+          },
+          onDelete: (id) => {
+            if (held.has(id)) return;
+            doc.transact(() => {
+              for (const going of removalFor([id])) removeElement(doc, going);
+            });
+            clearSelection();
+          },
+          onDeleteBoard: () => setDeletingBoardId(selectedBoardId),
+          onIcon: (icon) => {
+            if (selectedBoardId !== null) {
+              setBoardIcon.mutate({ boardId: selectedBoardId, icon });
+            }
+          },
+          onIconColor: (iconColor) => {
+            if (selectedBoardId !== null) {
+              setBoardIcon.mutate({ boardId: selectedBoardId, iconColor });
+            }
+          },
+          onLabel: () => {
+            if (!held.has(selectedElement.id)) setEditingElementId(selectedElement.id);
+          },
+          onComment:
+            commentRights.canComment && selectedElement.type !== 'arrow'
+              ? () => setCommentingElementId(selectedElement.id)
+              : undefined,
+          onLock: (id, locked) => lockElements([id], locked),
+          onLower: (id) => {
+            if (!held.has(id)) lowerElement(doc, id);
+          },
+          onPickIcon: setIconPickerElementId,
+          onRaise: (id) => {
+            if (!held.has(id)) raiseElement(doc, id);
+          },
+          onRename: (title) => {
+            if (selectedBoardId !== null) renameBoard.mutate({ boardId: selectedBoardId, title });
+          },
+          onVariant: (id, variant) => {
+            if (held.has(id)) return;
+            setConvertingNoteId(id);
+            setElementData(doc, id, { variant });
+          },
+          isPickingIcon: iconPickerElementId === selectedElement.id,
+        };
+  const groupActions: GroupActions | null =
+    groupBox === null || readOnly
+      ? null
+      : {
+          count: selection.length,
+          lockedCount: lockedChosen.length,
+          onAlign: (how) => arrange(alignedTo(movable, how)),
+          onDelete: removeSelection,
+          onDistribute: (along) => arrange(distributedAlong(movable, along)),
+          onLock: () =>
+            lockElements(
+              elements
+                .filter((element) => canTouch(element) && selection.includes(element.id))
+                .map((element) => element.id),
+              true,
+            ),
+          onLower: lowerSelection,
+          onRaise: raiseSelection,
+          onUnlock: () =>
+            lockElements(
+              lockedChosen.map((element) => element.id),
+              false,
+            ),
+        };
   const changeView = readOnly
     ? undefined
     : (patch: Partial<BoardViewSettings>) => {
@@ -2471,32 +2592,8 @@ export const BoardCanvasScreen = () => {
           {groupBox !== null && (
             <>
               <GroupOutline box={groupBox} viewport={viewport} />
-              {!readOnly && (
-                <GroupToolbar
-                  box={groupBox}
-                  count={selection.length}
-                  lockedCount={lockedChosen.length}
-                  onAlign={(how) => arrange(alignedTo(movable, how))}
-                  onDelete={removeSelection}
-                  onDistribute={(along) => arrange(distributedAlong(movable, along))}
-                  onLock={() =>
-                    lockElements(
-                      elements
-                        .filter((element) => canTouch(element) && selection.includes(element.id))
-                        .map((element) => element.id),
-                      true,
-                    )
-                  }
-                  onLower={lowerSelection}
-                  onRaise={raiseSelection}
-                  onUnlock={() =>
-                    lockElements(
-                      lockedChosen.map((element) => element.id),
-                      false,
-                    )
-                  }
-                  viewport={viewport}
-                />
+              {groupActions !== null && (
+                <GroupToolbar {...groupActions} box={groupBox} viewport={viewport} />
               )}
             </>
           )}
@@ -2529,116 +2626,8 @@ export const BoardCanvasScreen = () => {
             />
           )}
 
-          <Presence
-            present={
-              doc !== null && selectedElement !== null && !selectedInAnotherHand && !readOnly
-            }
-          >
-            {doc !== null && selectedElement !== null && !selectedInAnotherHand && !readOnly && (
-              <SelectionToolbar
-                arrow={readArrow(selectedElement)}
-                isBoardGone={isSelectedBoardGone}
-                boardFace={
-                  selectedBoardId === null ? null : (boardFaces?.get(selectedBoardId) ?? null)
-                }
-                boardTitle={
-                  selectedBoardId === null ? null : (boardTitles?.get(selectedBoardId) ?? null)
-                }
-                element={selectedElement}
-                // Writes check held at the press: the toolbar lingers after another hand takes the card.
-                onArrowStyle={(id, patch) => {
-                  if (!held.has(id)) restyleArrow(doc, id, patch);
-                }}
-                onExtract={
-                  selectedElement.type === 'image' && elementAssetId(selectedElement) !== null
-                    ? () => void extractColors(selectedElement)
-                    : undefined
-                }
-                onExport={
-                  selectedElement.type === 'frame'
-                    ? (format) => exportFrame(selectedElement, format)
-                    : undefined
-                }
-                onTemplate={
-                  selectedElement.type === 'frame' && canEdit
-                    ? () => keepAsTemplate.current(selectedElement)
-                    : undefined
-                }
-                tags={
-                  selectedElement.type === 'arrow'
-                    ? null
-                    : selectedElement.type === 'container'
-                      ? isSelectedBoardGone || selectedBoardId === null
-                        ? null
-                        : (boards.data?.find((entry) => entry.id === selectedBoardId)?.tags ?? [])
-                      : selectedElement.tags
-                }
-                tagSuggestions={workspaceTags.data ?? []}
-                onTags={(tags) => {
-                  if (selectedElement.type === 'container') {
-                    if (selectedBoardId !== null) {
-                      setBoardTags.mutate({ boardId: selectedBoardId, tags });
-                    }
-                    return;
-                  }
-                  if (held.has(selectedElement.id)) return;
-                  endStep();
-                  updateElement(doc, selectedElement.id, { tags });
-                }}
-                onSwatch={(id, colors) => {
-                  const swatch = elements.find((element) => element.id === id);
-                  if (swatch !== undefined && !held.has(id)) setSwatchColors(doc, swatch, colors);
-                }}
-                onColor={(id, hex) => {
-                  if (!held.has(id)) setElementData(doc, id, { color: hex });
-                }}
-                onDelete={(id) => {
-                  if (held.has(id)) return;
-                  doc.transact(() => {
-                    for (const going of removalFor([id])) removeElement(doc, going);
-                  });
-                  clearSelection();
-                }}
-                onDeleteBoard={() => setDeletingBoardId(selectedBoardId)}
-                onIcon={(icon) => {
-                  if (selectedBoardId !== null) {
-                    setBoardIcon.mutate({ boardId: selectedBoardId, icon });
-                  }
-                }}
-                onIconColor={(iconColor) => {
-                  if (selectedBoardId !== null) {
-                    setBoardIcon.mutate({ boardId: selectedBoardId, iconColor });
-                  }
-                }}
-                onLabel={() => {
-                  if (!held.has(selectedElement.id)) setEditingElementId(selectedElement.id);
-                }}
-                onComment={
-                  commentRights.canComment && selectedElement.type !== 'arrow'
-                    ? () => setCommentingElementId(selectedElement.id)
-                    : undefined
-                }
-                onLock={(id, locked) => lockElements([id], locked)}
-                onLower={(id) => {
-                  if (!held.has(id)) lowerElement(doc, id);
-                }}
-                onPickIcon={setIconPickerElementId}
-                onRaise={(id) => {
-                  if (!held.has(id)) raiseElement(doc, id);
-                }}
-                onRename={(title) => {
-                  if (selectedBoardId !== null)
-                    renameBoard.mutate({ boardId: selectedBoardId, title });
-                }}
-                onVariant={(id, variant) => {
-                  if (held.has(id)) return;
-                  setConvertingNoteId(id);
-                  setElementData(doc, id, { variant });
-                }}
-                isPickingIcon={iconPickerElementId === selectedElement.id}
-                viewport={viewport}
-              />
-            )}
+          <Presence present={cardActions !== null}>
+            {cardActions !== null && <SelectionToolbar {...cardActions} viewport={viewport} />}
           </Presence>
 
           {readOnly &&

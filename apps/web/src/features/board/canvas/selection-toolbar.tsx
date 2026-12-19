@@ -10,8 +10,7 @@ import { ArrowSettings } from './arrow-settings';
 import { useBoardIcon, type BoardFace } from '../board-icon';
 import { arrowStyle, type Arrow, type ArrowStyle } from './arrows';
 import { containerIcon } from './containers';
-import { CustomSwatch } from './custom-swatch';
-import { elementColor, noteVariant, type CanvasElement } from './elements';
+import { elementColor, noteVariant, type CanvasElement, type NoteVariant } from './elements';
 import { DEFAULT_FRAME_COLOR, readFrame } from './frames';
 import type { Rect, Viewport } from './geometry';
 import { IconGlyph } from './icon-glyph';
@@ -19,7 +18,8 @@ import { InkSwatches, PaperSwatches } from './palette-swatches';
 import { outlineBox } from './selection';
 import { TagEditor } from '../tag-editor';
 import { stampInk } from './stickers';
-import { DEFAULT_SWATCH_COLOR, SWATCH_MAX, readSwatch } from './swatches';
+import { SwatchColors } from './swatch-colors';
+import { readSwatch } from './swatches';
 import { usePanelPlacement } from './use-panel-placement';
 
 const IconPicker = lazy(async () => ({ default: (await import('./icon-picker')).IconPicker }));
@@ -32,6 +32,37 @@ const wordButton = cn(
   'whitespace-nowrap rounded-full px-2.5 py-1 text-xs text-foreground-muted transition-colors hover:text-foreground',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
 );
+
+export type CardActions = {
+  element: CanvasElement;
+  arrow: Arrow | null;
+  isPickingIcon: boolean;
+  boardTitle: string | null;
+  boardFace: BoardFace | null;
+  isBoardGone: boolean;
+  onColor: (id: ElementId, hex: string) => void;
+  onVariant: (id: ElementId, variant: NoteVariant) => void;
+  onRaise: (id: ElementId) => void;
+  onLower: (id: ElementId) => void;
+  onDelete: (id: ElementId) => void;
+  onIcon: (icon: string | null) => void;
+  onIconColor: (hex: string | null) => void;
+  onLabel: () => void;
+  onPickIcon: (id: ElementId | null) => void;
+  onRename: (title: string) => void;
+  onDeleteBoard: () => void;
+  onArrowStyle: (id: ElementId, patch: Partial<ArrowStyle>) => void;
+  onLock: (id: ElementId, locked: boolean) => void;
+  onComment?: () => void;
+  onExtract?: () => void;
+  onExport?: (format: ExportFormat) => Promise<void>;
+  onTemplate?: (() => void) | undefined;
+  onSwatch: (id: ElementId, colors: string[]) => void;
+  /** Null where there are no tags to change, as on a connector. */
+  tags: readonly string[] | null;
+  tagSuggestions: readonly string[];
+  onTags: (tags: string[]) => void;
+};
 
 export const SelectionToolbar = ({
   element,
@@ -62,37 +93,7 @@ export const SelectionToolbar = ({
   tags,
   tagSuggestions,
   onTags,
-}: {
-  element: CanvasElement;
-  arrow: Arrow | null;
-  viewport: Viewport;
-  isPickingIcon: boolean;
-  boardTitle: string | null;
-  boardFace: BoardFace | null;
-  isBoardGone: boolean;
-  onColor: (id: ElementId, hex: string) => void;
-  onVariant: (id: ElementId, variant: (typeof NOTE_VARIANTS)[number]) => void;
-  onRaise: (id: ElementId) => void;
-  onLower: (id: ElementId) => void;
-  onDelete: (id: ElementId) => void;
-  onIcon: (icon: string | null) => void;
-  onIconColor: (hex: string | null) => void;
-  onLabel: () => void;
-  onPickIcon: (id: ElementId | null) => void;
-  onRename: (title: string) => void;
-  onDeleteBoard: () => void;
-  onArrowStyle: (id: ElementId, patch: Partial<ArrowStyle>) => void;
-  onLock: (id: ElementId, locked: boolean) => void;
-  onComment?: () => void;
-  onExtract?: () => void;
-  onExport?: (format: ExportFormat) => Promise<void>;
-  onTemplate?: (() => void) | undefined;
-  onSwatch: (id: ElementId, colors: string[]) => void;
-  /** Null where there are no tags to change, as on a connector. */
-  tags: readonly string[] | null;
-  tagSuggestions: readonly string[];
-  onTags: (tags: string[]) => void;
-}) => {
+}: CardActions & { viewport: Viewport }) => {
   const { t } = useTranslation();
   const isNote = element.type === 'note';
   const isFrame = element.type === 'frame';
@@ -183,49 +184,11 @@ export const SelectionToolbar = ({
 
         {swatch !== null && (
           <>
-            <div className="flex items-center gap-0.5 pr-1">
-              {swatch.colors.map((hex, index) => (
-                <CustomSwatch
-                  isSelected
-                  current={hex}
-                  // Keyed by position: a colour in the key would remount the open picker on every pick.
-                  key={index}
-                  onPick={(next) =>
-                    onSwatch(
-                      element.id,
-                      swatch.colors.map((color, colorIndex) =>
-                        colorIndex === index ? next : color,
-                      ),
-                    )
-                  }
-                  openDown={flippedBelow}
-                  paint={(color) => color}
-                />
-              ))}
-            </div>
-            <button
-              aria-label={t('swatch.add')}
-              className={wordButton}
-              disabled={swatch.colors.length >= SWATCH_MAX}
-              onClick={() =>
-                onSwatch(element.id, [
-                  ...swatch.colors,
-                  swatch.colors.at(-1) ?? DEFAULT_SWATCH_COLOR,
-                ])
-              }
-              type="button"
-            >
-              +
-            </button>
-            <button
-              aria-label={t('swatch.remove')}
-              className={wordButton}
-              disabled={swatch.colors.length <= 1}
-              onClick={() => onSwatch(element.id, swatch.colors.slice(0, -1))}
-              type="button"
-            >
-              −
-            </button>
+            <SwatchColors
+              colors={swatch.colors}
+              onChange={(colors) => onSwatch(element.id, colors)}
+              pickerOpensDown={flippedBelow}
+            />
 
             <span aria-hidden className="h-5 w-px bg-border" />
           </>
@@ -453,6 +416,18 @@ export const CommentToolbar = ({
   );
 };
 
+export type GroupActions = {
+  count: number;
+  lockedCount: number;
+  onAlign: (how: Alignment) => void;
+  onDistribute: (along: Distribution) => void;
+  onRaise: () => void;
+  onLower: () => void;
+  onDelete: () => void;
+  onLock: () => void;
+  onUnlock: () => void;
+};
+
 export const GroupToolbar = ({
   box,
   count,
@@ -465,19 +440,10 @@ export const GroupToolbar = ({
   onDelete,
   onLock,
   onUnlock,
-}: {
+}: GroupActions & {
   /** In board coordinates. */
   box: Rect;
-  count: number;
-  lockedCount: number;
   viewport: Viewport;
-  onAlign: (how: Alignment) => void;
-  onDistribute: (along: Distribution) => void;
-  onRaise: () => void;
-  onLower: () => void;
-  onDelete: () => void;
-  onLock: () => void;
-  onUnlock: () => void;
 }) => {
   const { t } = useTranslation();
   const [panelRef, panelStyle] = usePanelPlacement(outlineBox(box, viewport));
