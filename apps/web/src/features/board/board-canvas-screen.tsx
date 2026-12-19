@@ -52,7 +52,6 @@ import {
   placeContainer,
 } from './canvas/containers';
 import { alignedTo, distributedAlong, type Placement } from './canvas/arrange';
-import { ArrowSettings } from './canvas/arrow-settings';
 import { AnchorDot } from './canvas/arrow-view';
 import {
   ARROW_END_KEYS,
@@ -78,8 +77,8 @@ import {
   type ArrowStyle,
 } from './canvas/arrows';
 import { heldClipping, holdClipping } from './canvas/clipboard';
-import { CanvasTools, ToolSettings } from './canvas/canvas-tools';
-import { StickerSettings } from './canvas/sticker-settings';
+import { CanvasTools } from './canvas/canvas-tools';
+import { Toolbar } from './canvas/toolbar';
 import { Minimap } from './canvas/minimap';
 import { VideoOverlay } from './canvas/video-view';
 import {
@@ -217,17 +216,9 @@ import { strokeOpacity, type Stroke, type StrokeTool } from './canvas/stroke';
 import { useArrowDraft } from './canvas/use-arrow-draft';
 import { ALIGN_REACH_PX, alignedToNeighbours, type Guide } from './canvas/alignment';
 import { DraftPlacement, type Draft } from './canvas/draft-placement';
-import {
-  HISTORY_GLYPH,
-  PLACE_GLYPH,
-  PLACE_KEYS,
-  PLACE_NAME,
-  TOOL_KEYS,
-  Tile,
-  type PlacedCard,
-} from './canvas/tool-tile';
+import { PLACE_KEYS, PLACE_NAME, TOOL_KEYS, type PlacedCard } from './canvas/tool-tile';
 import { useBoardStatus } from '../../shell/board-status-store';
-import { useDragToPlace, type PlacementHandlers } from './canvas/use-drag-to-place';
+import { useDragToPlace } from './canvas/use-drag-to-place';
 import { useDrawing } from './canvas/use-drawing';
 import { useLaser } from './canvas/use-laser';
 import { useElementRevisions } from './canvas/use-element-revisions';
@@ -273,7 +264,7 @@ import { savePicture, useBoardExport } from '../export/export-menu';
 import { useSaveTemplate } from '../templates/use-templates';
 import { showToast } from '../../shell/toast';
 import { useCommands, type Command } from '../commands/commands';
-import { KEYS, isApple, keysText } from '../commands/keys';
+import { KEYS } from '../commands/keys';
 import { exportRegion, frameContents } from '../export/region';
 import { drawBoard } from '../export/snapshot';
 import { useBoardPictures } from '../export/use-board-pictures';
@@ -1602,6 +1593,16 @@ export const BoardCanvasScreen = () => {
   const imageDrag = useDragToPlace(chooseFileFor('image'), toolbar);
   const fileDrag = useDragToPlace(chooseFileFor('file'), toolbar);
 
+  const placements = {
+    note: noteDrag,
+    board: boardDrag,
+    link: linkDrag,
+    frame: frameDrag,
+    image: imageDrag,
+    file: fileDrag,
+    swatch: swatchDrag,
+  };
+
   const takeLanding = (kind: FileChoiceKind): Landing => {
     const landing = unchosenPlacement?.kind === kind ? { corner: unchosenPlacement.at } : null;
     setUnchosenPlacement(null);
@@ -2669,20 +2670,38 @@ export const BoardCanvasScreen = () => {
           {!readOnly && (
             <Toolbar
               arrowStyle={arrowStyle}
-              board={boardDrag.handlers}
+              bar={toolbar}
               canRedo={canRedo}
               canUndo={canUndo}
               ink={toolInk}
               onArrowStyle={(patch) => setArrowStyle((current) => ({ ...current, ...patch }))}
-              file={fileDrag.handlers}
-              frame={frameDrag.handlers}
-              image={imageDrag.handlers}
-              swatch={swatchDrag.handlers}
-              link={linkDrag.handlers}
-              note={noteDrag.handlers}
               onColor={(hex) => {
                 if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], color: hex } });
               }}
+              onRedo={redo}
+              onSize={(size) => {
+                if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], size } });
+              }}
+              onStampPad={(pad) => {
+                setStampPad(pad);
+                saveStampPad(pad);
+              }}
+              onTool={chooseTool}
+              onUndo={undo}
+              stampDrag={stampDrag.handlers}
+              stampPad={stampPad}
+              stampPanel={stampPanel}
+              onStamp={(held) => placeStamp(held, null)}
+              placements={placements}
+              tool={tool}
+              pendingUploadCount={upload.pendingCount}
+            />
+          )}
+
+          {!readOnly && (
+            <ArrivalInputs
+              filePicker={filePicker}
+              imagePicker={imagePicker}
               onImages={(files) =>
                 void placeArrivals(
                   files.map(arrivalByType).filter((arrival) => arrival.as !== 'file'),
@@ -2695,25 +2714,6 @@ export const BoardCanvasScreen = () => {
                   takeLanding('file'),
                 )
               }
-              onRedo={redo}
-              onSize={(size) => {
-                if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], size } });
-              }}
-              onStampPad={(pad) => {
-                setStampPad(pad);
-                saveStampPad(pad);
-              }}
-              filePicker={filePicker}
-              imagePicker={imagePicker}
-              onTool={chooseTool}
-              onUndo={undo}
-              stampDrag={stampDrag.handlers}
-              stampPad={stampPad}
-              stampPanel={stampPanel}
-              bar={toolbar}
-              onStamp={(held) => placeStamp(held, null)}
-              tool={tool}
-              pendingUploadCount={upload.pendingCount}
             />
           )}
 
@@ -2791,18 +2791,9 @@ export const BoardCanvasScreen = () => {
           </div>
         </div>
 
-        {(
-          [
-            ['note', noteDrag],
-            ['board', boardDrag],
-            ['link', linkDrag],
-            ['frame', frameDrag],
-            ['image', imageDrag],
-            ['file', fileDrag],
-            ['swatch', swatchDrag],
-          ] as const
-        ).map(
-          ([kind, { point }]) =>
+        {(Object.keys(placements) as PlacedCard[]).map((kind) => {
+          const { point } = placements[kind];
+          return (
             point !== null && (
               <PlacementGhost
                 key={kind}
@@ -2811,8 +2802,9 @@ export const BoardCanvasScreen = () => {
                 point={point}
                 scale={viewport.scale}
               />
-            ),
-        )}
+            )
+          );
+        })}
         {stampDrag.point !== null && (
           <StampGhost
             isOverCanvas={canStampLand(stampDrag.point)}
@@ -2942,214 +2934,39 @@ const ReaderTray = ({ tool, onTool }: { tool: CanvasTool; onTool: (tool: CanvasT
   </div>
 );
 
-const DRAGGED_TILE_CLASSES = 'cursor-grab touch-none select-none active:cursor-grabbing';
-
-const Toolbar = ({
-  bar,
-  note,
-  board,
-  link,
-  frame,
-  image,
-  file,
-  canUndo,
-  canRedo,
-  pendingUploadCount,
-  tool,
-  ink,
-  arrowStyle,
-  onUndo,
-  onRedo,
-  onImages,
-  onFiles,
-  onTool,
-  onColor,
-  onSize,
-  onArrowStyle,
-  stampPad,
-  stampPanel,
-  stampDrag,
-  onStamp,
-  onStampPad,
-  swatch,
+const ArrivalInputs = ({
   imagePicker,
   filePicker,
+  onImages,
+  onFiles,
 }: {
-  bar: RefObject<HTMLDivElement | null>;
-  note: PlacementHandlers;
-  board: PlacementHandlers;
-  link: PlacementHandlers;
-  frame: PlacementHandlers;
-  image: PlacementHandlers;
-  file: PlacementHandlers;
-  swatch: PlacementHandlers;
-  canUndo: boolean;
-  canRedo: boolean;
-  pendingUploadCount: number;
-  tool: CanvasTool;
-  ink: { color: string; size: number };
-  arrowStyle: ArrowStyle;
-  onUndo: () => void;
-  onRedo: () => void;
-  onImages: (files: File[]) => void;
-  onFiles: (files: File[]) => void;
-  onTool: (tool: CanvasTool) => void;
-  onColor: (hex: string) => void;
-  onSize: (size: number) => void;
-  onArrowStyle: (patch: Partial<ArrowStyle>) => void;
-  stampPad: StampPad;
-  stampPanel: RefObject<HTMLDivElement | null>;
-  stampDrag: PlacementHandlers;
-  onStamp: (held: StampPad['held']) => void;
-  onStampPad: (pad: StampPad) => void;
   imagePicker: RefObject<HTMLInputElement | null>;
   filePicker: RefObject<HTMLInputElement | null>;
-}) => {
-  const { t } = useTranslation();
-
-  return (
-    <div
-      className="pointer-events-none absolute inset-x-0 bottom-6 flex flex-col items-center gap-2 px-6"
-      onPointerDown={(event) => event.stopPropagation()}
-    >
-      <ToolSettings
-        color={ink.color}
-        onColor={onColor}
-        onSize={onSize}
-        onTool={onTool}
-        size={ink.size}
-        tool={tool}
-      />
-
-      {tool === 'sticker' && (
-        <StickerSettings
-          drag={stampDrag}
-          onPad={onStampPad}
-          onPlace={onStamp}
-          pad={stampPad}
-          ref={stampPanel}
-        />
-      )}
-
-      {tool === 'arrow' && (
-        <div className="pointer-events-auto rounded-panel bg-surface p-1.5 shadow-floating">
-          <ArrowSettings onChange={onArrowStyle} style={arrowStyle} />
-        </div>
-      )}
-
-      <div
-        className={cn(
-          'pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-panel',
-          'bg-surface p-1.5 shadow-floating',
-        )}
-        ref={bar}
-      >
-        <Tile
-          {...note}
-          className={DRAGGED_TILE_CLASSES}
-          glyph={PLACE_GLYPH.note}
-          label={t('tile.note')}
-          name={t(PLACE_NAME.note)}
-          shortcut={PLACE_KEYS.note}
-        />
-        <Tile
-          {...board}
-          className={DRAGGED_TILE_CLASSES}
-          glyph={PLACE_GLYPH.board}
-          label={t('tile.board')}
-          name={t(PLACE_NAME.board)}
-          shortcut={PLACE_KEYS.board}
-        />
-        <Tile
-          {...link}
-          className={DRAGGED_TILE_CLASSES}
-          glyph={PLACE_GLYPH.link}
-          label={t('tile.link')}
-          name={t(PLACE_NAME.link)}
-          shortcut={PLACE_KEYS.link}
-        />
-        <Tile
-          {...frame}
-          className={DRAGGED_TILE_CLASSES}
-          glyph={PLACE_GLYPH.frame}
-          label={t('tile.frame')}
-          name={t(PLACE_NAME.frame)}
-          shortcut={PLACE_KEYS.frame}
-        />
-
-        <Tile
-          {...image}
-          className={DRAGGED_TILE_CLASSES}
-          disabled={pendingUploadCount > 0}
-          glyph={PLACE_GLYPH.image}
-          hint={
-            pendingUploadCount > 0 ? t('board.uploading', { count: pendingUploadCount }) : undefined
-          }
-          label={t('tile.image')}
-          name={t(PLACE_NAME.image)}
-          shortcut={PLACE_KEYS.image}
-        />
-        <input
-          accept={`${IMAGE_ACCEPT},video/*`}
-          className="hidden"
-          multiple
-          onChange={(event) => {
-            onImages(Array.from(event.target.files ?? []));
-            // Cleared, or choosing the same file again fires no change event.
-            event.target.value = '';
-          }}
-          ref={imagePicker}
-          type="file"
-        />
-        <Tile
-          {...file}
-          className={DRAGGED_TILE_CLASSES}
-          disabled={pendingUploadCount > 0}
-          glyph={PLACE_GLYPH.file}
-          label={t('tile.file')}
-          name={t(PLACE_NAME.file)}
-          shortcut={PLACE_KEYS.file}
-        />
-        <input
-          className="hidden"
-          multiple
-          onChange={(event) => {
-            onFiles(Array.from(event.target.files ?? []));
-            event.target.value = '';
-          }}
-          ref={filePicker}
-          type="file"
-        />
-        <Tile
-          {...swatch}
-          className={DRAGGED_TILE_CLASSES}
-          glyph={PLACE_GLYPH.swatch}
-          label={t('tile.swatch')}
-          name={t(PLACE_NAME.swatch)}
-          shortcut={PLACE_KEYS.swatch}
-        />
-
-        <span aria-hidden className="mx-1.5 size-1 shrink-0 rounded-full bg-border-strong" />
-
-        <CanvasTools onTool={onTool} tool={tool} />
-
-        <span aria-hidden className="mx-1.5 size-1 shrink-0 rounded-full bg-border-strong" />
-
-        <Tile
-          disabled={!canUndo}
-          glyph={HISTORY_GLYPH.undo}
-          hint={t('tile.shortcut', { name: t('canvas.undo'), key: keysText(KEYS.undo, isApple()) })}
-          label={t('canvas.undo')}
-          onClick={onUndo}
-        />
-        <Tile
-          disabled={!canRedo}
-          glyph={HISTORY_GLYPH.redo}
-          hint={t('tile.shortcut', { name: t('canvas.redo'), key: keysText(KEYS.redo, isApple()) })}
-          label={t('canvas.redo')}
-          onClick={onRedo}
-        />
-      </div>
-    </div>
-  );
-};
+  onImages: (files: File[]) => void;
+  onFiles: (files: File[]) => void;
+}) => (
+  <>
+    <input
+      accept={`${IMAGE_ACCEPT},video/*`}
+      className="hidden"
+      multiple
+      onChange={(event) => {
+        onImages(Array.from(event.target.files ?? []));
+        // Cleared, or choosing the same file again fires no change event.
+        event.target.value = '';
+      }}
+      ref={imagePicker}
+      type="file"
+    />
+    <input
+      className="hidden"
+      multiple
+      onChange={(event) => {
+        onFiles(Array.from(event.target.files ?? []));
+        event.target.value = '';
+      }}
+      ref={filePicker}
+      type="file"
+    />
+  </>
+);
