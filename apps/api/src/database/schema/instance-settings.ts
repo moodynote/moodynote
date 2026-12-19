@@ -1,5 +1,8 @@
 import {
+  DEFAULT_AUDIT_RETENTION_DAYS,
   DEFAULT_HISTORY_SETTINGS,
+  DEFAULT_RETENTION_GRACE_PERIOD_DAYS,
+  DEFAULT_UPLOAD_LIMITS,
   SETUP_STEPS,
   type HistorySettings,
   type SetupStep,
@@ -25,13 +28,6 @@ export type SmtpConfig = {
   fromAddress: string;
 };
 
-export const DEFAULT_UPLOAD_LIMITS: UploadLimits = {
-  imageBytes: 20 * 1024 * 1024,
-  videoBytes: 1024 * 1024 * 1024,
-  fileBytes: 50 * 1024 * 1024,
-  workspaceQuotaBytes: null,
-};
-
 export const instanceSettings = pgTable(
   'instance_settings',
   {
@@ -45,8 +41,12 @@ export const instanceSettings = pgTable(
       .$type<UploadLimits>()
       .notNull()
       .default(DEFAULT_UPLOAD_LIMITS),
-    retentionGracePeriodDays: integer('retention_grace_period_days').notNull().default(30),
-    auditRetentionDays: integer('audit_retention_days').notNull().default(90),
+    retentionGracePeriodDays: integer('retention_grace_period_days')
+      .notNull()
+      .default(DEFAULT_RETENTION_GRACE_PERIOD_DAYS),
+    auditRetentionDays: integer('audit_retention_days')
+      .notNull()
+      .default(DEFAULT_AUDIT_RETENTION_DAYS),
     history: jsonb('history_settings')
       .$type<HistorySettings>()
       .notNull()
