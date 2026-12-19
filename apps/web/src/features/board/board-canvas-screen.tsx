@@ -2940,6 +2940,9 @@ const ReaderTray = ({ tool, onTool }: { tool: CanvasTool; onTool: (tool: CanvasT
   </div>
 );
 
+// A finger moving sideways scrolls the bar, and any other way drags the card out.
+const DRAGGED_TILE_CLASSES = 'cursor-grab touch-pan-x active:cursor-grabbing';
+
 const Toolbar = ({
   note,
   board,
@@ -3039,7 +3042,7 @@ const Toolbar = ({
       >
         <Tile
           {...note}
-          className="cursor-grab active:cursor-grabbing"
+          className={DRAGGED_TILE_CLASSES}
           glyph={PLACE_GLYPH.note}
           label={t('tile.note')}
           name={t(PLACE_NAME.note)}
@@ -3047,7 +3050,7 @@ const Toolbar = ({
         />
         <Tile
           {...board}
-          className="cursor-grab active:cursor-grabbing"
+          className={DRAGGED_TILE_CLASSES}
           glyph={PLACE_GLYPH.board}
           label={t('tile.board')}
           name={t(PLACE_NAME.board)}
@@ -3055,7 +3058,7 @@ const Toolbar = ({
         />
         <Tile
           {...link}
-          className="cursor-grab active:cursor-grabbing"
+          className={DRAGGED_TILE_CLASSES}
           glyph={PLACE_GLYPH.link}
           label={t('tile.link')}
           name={t(PLACE_NAME.link)}
@@ -3063,7 +3066,7 @@ const Toolbar = ({
         />
         <Tile
           {...frame}
-          className="cursor-grab active:cursor-grabbing"
+          className={DRAGGED_TILE_CLASSES}
           glyph={PLACE_GLYPH.frame}
           label={t('tile.frame')}
           name={t(PLACE_NAME.frame)}
@@ -3072,7 +3075,7 @@ const Toolbar = ({
 
         <Tile
           {...image}
-          className="cursor-grab active:cursor-grabbing"
+          className={DRAGGED_TILE_CLASSES}
           disabled={pendingUploadCount > 0}
           glyph={PLACE_GLYPH.image}
           hint={
@@ -3096,7 +3099,7 @@ const Toolbar = ({
         />
         <Tile
           {...file}
-          className="cursor-grab active:cursor-grabbing"
+          className={DRAGGED_TILE_CLASSES}
           disabled={pendingUploadCount > 0}
           glyph={PLACE_GLYPH.file}
           label={t('tile.file')}
@@ -3115,7 +3118,7 @@ const Toolbar = ({
         />
         <Tile
           {...swatch}
-          className="cursor-grab active:cursor-grabbing"
+          className={DRAGGED_TILE_CLASSES}
           glyph={PLACE_GLYPH.swatch}
           label={t('tile.swatch')}
           name={t(PLACE_NAME.swatch)}

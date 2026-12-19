@@ -96,6 +96,29 @@ test.describe('a finger on the board', () => {
     await page.getByTitle('Back to 100%').click();
   });
 
+  test('drags a card out of the toolbar, and slides the toolbar sideways', async ({ page }) => {
+    await openCanvas(page);
+    await page.setViewportSize({ width: 402, height: 714 });
+    const cdp = await page.context().newCDPSession(page);
+
+    const swatchTile = page.getByRole('button', { name: 'Add swatch' });
+    await expect(swatchTile).not.toBeInViewport({ ratio: 1 });
+    const imageTile = await centreOf(page.getByRole('button', { name: 'Add image' }));
+    await slide(cdp, page, imageTile, { x: imageTile.x - 180, y: imageTile.y });
+    await expect(swatchTile).toBeInViewport({ ratio: 1 });
+
+    const swatches = page.locator('[data-element-type="color_swatch"]');
+    await expect(swatches).toHaveCount(0);
+    await slide(cdp, page, await centreOf(swatchTile), { x: 200, y: 300 });
+    await expect(swatches).toHaveCount(1);
+    await expect(swatches).toHaveAttribute('data-selected', 'true');
+
+    await page.keyboard.press('Delete');
+    await expect(swatches).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await waitUntilSaved(page);
+  });
+
   test('drags a stamp out of its panel, rotates it and resizes it', async ({ page }) => {
     await openCanvas(page);
     const cdp = await page.context().newCDPSession(page);
