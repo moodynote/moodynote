@@ -1,4 +1,4 @@
-import type { HistorySettings } from '@moodynote/shared-types';
+import { DEFAULT_HISTORY_SETTINGS, type HistorySettings } from '@moodynote/shared-types';
 import { useTranslation } from 'react-i18next';
 import { SettingGroup } from '../../shell/setting';
 import { NumberSetting } from './number-setting';
@@ -15,6 +15,7 @@ export const AdminHistorySettings = ({ history }: { history: HistorySettings }) 
 
   const renderRow = (key: keyof HistorySettings, name: string, unit: string) => (
     <NumberSetting
+      defaultValue={DEFAULT_HISTORY_SETTINGS[key]}
       errorField={`history.${key}`}
       max={RANGES[key].max}
       min={RANGES[key].min}

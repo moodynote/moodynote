@@ -845,7 +845,10 @@
     "resend": "Resend",
     "revoke": "Revoke",
     "days": "days",
-    "megabytes": "MB"
+    "megabytes": "MB",
+    "default": "Default: {{value}} {{unit}}",
+    "reset": "Reset",
+    "resetSetting": "Reset {{name}}"
   },
   "adminHistory": {
     "title": "History",

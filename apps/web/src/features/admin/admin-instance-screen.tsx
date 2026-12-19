@@ -1,4 +1,10 @@
-import { MAX_IMAGE_BYTES, type InstanceSettings } from '@moodynote/shared-types';
+import {
+  DEFAULT_AUDIT_RETENTION_DAYS,
+  DEFAULT_RETENTION_GRACE_PERIOD_DAYS,
+  DEFAULT_UPLOAD_LIMITS,
+  MAX_IMAGE_BYTES,
+  type InstanceSettings,
+} from '@moodynote/shared-types';
 import { Checkbox, TextField } from '@moodynote/ui';
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +48,7 @@ export const AdminGeneralScreen = () => {
           <SettingGroup>
             <InstanceNameSetting saved={settings.instanceName} />
             <NumberSetting
+              defaultValue={DEFAULT_UPLOAD_LIMITS.imageBytes / MEGABYTE}
               errorField="uploadLimits.imageBytes"
               max={MAX_IMAGE_BYTES / MEGABYTE}
               min={1}
@@ -202,9 +209,9 @@ export const AdminHistoryScreen = () => {
   );
 };
 
-const RETENTION_RANGES = {
-  retentionGracePeriodDays: { min: 1, max: 365 },
-  auditRetentionDays: { min: 30, max: 365 },
+const RETENTION_ROWS = {
+  retentionGracePeriodDays: { min: 1, max: 365, defaultValue: DEFAULT_RETENTION_GRACE_PERIOD_DAYS },
+  auditRetentionDays: { min: 30, max: 365, defaultValue: DEFAULT_AUDIT_RETENTION_DAYS },
 } as const;
 
 export const RetentionSetting = ({
@@ -226,9 +233,10 @@ export const RetentionSetting = ({
     <SettingGroup>
       <NumberSetting
         about={about}
+        defaultValue={RETENTION_ROWS[setting].defaultValue}
         errorField={setting}
-        max={RETENTION_RANGES[setting].max}
-        min={RETENTION_RANGES[setting].min}
+        max={RETENTION_ROWS[setting].max}
+        min={RETENTION_ROWS[setting].min}
         name={t('admin.keptFor')}
         patch={(days) =>
           setting === 'auditRetentionDays'
