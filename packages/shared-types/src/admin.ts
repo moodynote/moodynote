@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_IMAGE_BYTES } from './asset.js';
 import { emailSchema, passwordSchema } from './auth.js';
 import { isoDateTimeSchema, userIdSchema } from './primitives.js';
 import { globalRoleSchema } from './roles.js';
@@ -117,7 +118,9 @@ export const instanceSettingsUpdateSchema = z
   .object({
     instanceName: z.string().min(1).max(80),
     registrationEnabled: z.boolean(),
-    uploadLimits: uploadLimitsSchema,
+    uploadLimits: uploadLimitsSchema.extend({
+      imageBytes: z.number().int().positive().max(MAX_IMAGE_BYTES),
+    }),
     retentionGracePeriodDays: z.number().int().min(1).max(365),
     history: historySettingsSchema,
     auditRetentionDays: z.number().int().min(30).max(365),

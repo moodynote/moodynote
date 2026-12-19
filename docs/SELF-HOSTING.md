@@ -107,7 +107,7 @@ middleware. One proxy in front is `TRUST_PROXY_HOPS=1`, the default; behind Clou
 
 The administration's menu holds the rest:
 
-- **General**: the instance's name, and how large a picture may be.
+- **General**: the instance's name, and how large a picture may be, up to 25 MB.
 - **Sign-in**: whether anyone may make an account, and OIDC: the team's provider, whose redirect
   URL the page shows for you to give it.
 - **Email**: the mail server that sends invites and notifications. Without one, an invite's link is

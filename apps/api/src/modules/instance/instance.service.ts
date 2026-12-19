@@ -11,6 +11,7 @@ import {
   SmtpNotConfiguredError,
 } from '../../common/errors/app-error';
 import type { InstanceSettingsRow } from '../../database/schema';
+import { imageLimitOf } from './image-limit';
 import { InstanceRepository } from './instance.repository';
 import { AuditService } from '../audit/audit.service';
 
@@ -74,7 +75,7 @@ const toInstanceSettings = (row: InstanceSettingsRow): InstanceSettings => ({
   oidcEnabled: row.oidcEnabled,
   oidcProviderName: row.oidcConfig?.providerName ?? null,
   smtpConfigured: row.smtpConfig !== null,
-  uploadLimits: row.uploadLimits,
+  uploadLimits: { ...row.uploadLimits, imageBytes: imageLimitOf(row) },
   retentionGracePeriodDays: row.retentionGracePeriodDays,
   history: row.history,
   auditRetentionDays: row.auditRetentionDays,

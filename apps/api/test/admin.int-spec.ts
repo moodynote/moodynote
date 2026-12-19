@@ -346,6 +346,24 @@ describe('instance settings', () => {
       .expect(201);
   });
 
+  it('tells everyone the image limit, up to the largest image it reads', async () => {
+    const { body: before } = await request(server)
+      .get('/api/instance/settings')
+      .set(admin())
+      .expect(200);
+    const limitImagesTo = (imageBytes: number) =>
+      request(server)
+        .patch('/api/instance/settings')
+        .set(admin())
+        .send({ uploadLimits: { ...before.uploadLimits, imageBytes } });
+
+    await limitImagesTo(5 * 1024 * 1024).expect(200);
+    const { body } = await request(server).get('/api/auth/capabilities').expect(200);
+    expect(body.imageLimitBytes).toBe(5 * 1024 * 1024);
+
+    await limitImagesTo(26 * 1024 * 1024).expect(400);
+  });
+
   it('leaves untouched fields alone on a partial update', async () => {
     await request(server)
       .patch('/api/instance/settings')

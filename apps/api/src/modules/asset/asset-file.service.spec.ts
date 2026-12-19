@@ -1,4 +1,4 @@
-import { MAX_FILE_BYTES } from '@moodynote/shared-types';
+import { MAX_FILE_BYTES, MAX_IMAGE_BYTES } from '@moodynote/shared-types';
 import { Readable } from 'node:stream';
 import sharp from 'sharp';
 import { AssetNotFoundError, UploadTooLargeError } from '../../common/errors/app-error';
@@ -22,7 +22,11 @@ const drawA4Page = (): Promise<Buffer> =>
     .png()
     .toBuffer();
 
-const createService = () => {
+const instanceWithLimit = (imageBytes: number) => ({
+  getSettings: jest.fn().mockResolvedValue({ uploadLimits: { imageBytes } }),
+});
+
+const createService = (imageLimitBytes = MAX_IMAGE_BYTES) => {
   const rows = new Map<string, Record<string, unknown>>();
   const assets = {
     findByHash: jest.fn().mockResolvedValue(null),
@@ -37,7 +41,11 @@ const createService = () => {
     put: jest.fn().mockResolvedValue(undefined),
     getStream: jest.fn(() => Readable.from([])),
   };
-  return { service: new AssetService(assets as never, storage as never), storage };
+  const instance = instanceWithLimit(imageLimitBytes);
+  return {
+    service: new AssetService(assets as never, storage as never, instance as never),
+    storage,
+  };
 };
 
 describe('AssetService.uploadFile', () => {
@@ -92,6 +100,17 @@ describe('AssetService.uploadFile', () => {
 
     expect(asset.mimeType).toBe('image/png');
     expect(asset.originalFilename).toBe('ref.png');
+  });
+
+  it('stores an image over the limit of the instance as a plain file', async () => {
+    const image = await drawA4Page();
+    const { service: assets, storage } = createService(image.length - 1);
+
+    const asset = await assets.uploadFile(WORKSPACE, USER, image, { filename: 'poster.png' });
+
+    expect(asset.mimeType).toBe('image/png');
+    expect(asset.metadata).toEqual({});
+    expect(storage.put).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a file over the ceiling, and an empty one', async () => {

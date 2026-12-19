@@ -1,7 +1,6 @@
 import {
   IMAGE_MIME_TYPES,
   MAX_FILE_BYTES,
-  MAX_IMAGE_BYTES,
   chooseVariant,
   newAssetId,
   type Asset,
@@ -31,6 +30,8 @@ import {
 } from '../../common/outbound/outbound-fetch';
 import type { AssetRow } from '../../database/schema';
 import { StorageService } from '../../storage/storage.service';
+import { imageLimitOf } from '../instance/image-limit';
+import { InstanceRepository } from '../instance/instance.repository';
 import { AssetRepository } from './asset.repository';
 import { sniffImageType } from './image-type';
 import {
@@ -69,6 +70,7 @@ export class AssetService {
   constructor(
     private readonly assets: AssetRepository,
     private readonly storage: StorageService,
+    private readonly instance: InstanceRepository,
   ) {}
 
   async upload(
@@ -77,8 +79,9 @@ export class AssetService {
     bytes: Buffer,
     query: AssetUploadQuery,
   ): Promise<Asset> {
-    if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) {
-      throw new UploadTooLargeError(bytes.length, MAX_IMAGE_BYTES);
+    const imageLimitBytes = imageLimitOf(await this.instance.getSettings());
+    if (bytes.length === 0 || bytes.length > imageLimitBytes) {
+      throw new UploadTooLargeError(bytes.length, imageLimitBytes);
     }
 
     const mimeType = sniffImageType(bytes);
@@ -129,7 +132,8 @@ export class AssetService {
     }
 
     const imageType = sniffImageType(bytes);
-    if (imageType !== null && bytes.length <= MAX_IMAGE_BYTES) {
+    const imageLimitBytes = imageLimitOf(await this.instance.getSettings());
+    if (imageType !== null && bytes.length <= imageLimitBytes) {
       return this.upload(workspaceId, userId, bytes, { filename: query.filename });
     }
     const mimeType: AssetMimeType = isPdf(bytes)
