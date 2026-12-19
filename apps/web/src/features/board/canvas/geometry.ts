@@ -156,6 +156,23 @@ export const placementFor = (
   return { x: centre.x - size.width / 2, y: centre.y - size.height / 2 };
 };
 
+const MIN_CASCADE_SPOTS = 4;
+
+/** How far from the middle the next of a row of clicked elements lands, so that none leaves the view. */
+export const cascadeOffset = (
+  placedCount: number,
+  step: number,
+  bounds: Bounds,
+  viewport: Viewport,
+  size: Size,
+): number => {
+  const roomAcross = (bounds.width / viewport.scale - size.width) / 2;
+  const roomDown = (bounds.height / viewport.scale - size.height) / 2;
+  const spotsInView = Math.floor(Math.min(roomAcross, roomDown) / step) + 1;
+
+  return (placedCount % Math.max(MIN_CASCADE_SPOTS, spotsInView)) * step;
+};
+
 // When the rect is larger than the surface, its left and top edges are the ones kept in view.
 export const panToReveal = (
   view: Viewport,

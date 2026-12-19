@@ -176,6 +176,7 @@ import {
   GRID_SPACING,
   gridPlacements,
   isOverCanvas,
+  cascadeOffset,
   placementFor,
   snappedToGrid,
   toBoardPoint,
@@ -920,7 +921,8 @@ export const BoardCanvasScreen = () => {
     if (drop !== null && 'corner' in drop) return drop.corner;
 
     const rect = surfaceBounds();
-    const corner = rect === null ? null : placementFor(rect, viewport, { width, height }, drop);
+    if (rect === null) return null;
+    const corner = placementFor(rect, viewport, { width, height }, drop);
     if (corner === null) return null;
     if (drop !== null) return snapPoint(corner);
 
@@ -934,7 +936,8 @@ export const BoardCanvasScreen = () => {
       state.viewport = { ...viewport };
     }
 
-    const offset = state.count * DUPLICATE_OFFSET;
+    const size = { width, height };
+    const offset = cascadeOffset(state.count, DUPLICATE_OFFSET, rect, viewport, size);
     state.count += 1;
     return snapPoint({ x: corner.x + offset, y: corner.y + offset });
   };
