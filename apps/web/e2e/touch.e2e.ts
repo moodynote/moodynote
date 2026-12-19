@@ -109,10 +109,16 @@ test.describe('a finger on the board', () => {
 
     const swatches = page.locator('[data-element-type="color_swatch"]');
     await expect(swatches).toHaveCount(0);
-    await slide(cdp, page, await centreOf(swatchTile), { x: 200, y: 300 });
+    const swatchCentre = await centreOf(swatchTile);
+    await slide(cdp, page, swatchCentre, { x: swatchCentre.x - 220, y: swatchCentre.y - 200 });
     await expect(swatches).toHaveCount(1);
     await expect(swatches).toHaveAttribute('data-selected', 'true');
+    await page.keyboard.press('Delete');
+    await expect(swatches).toHaveCount(0);
 
+    const shakyTap = await centreOf(swatchTile);
+    await slide(cdp, page, shakyTap, { x: shakyTap.x + 5, y: shakyTap.y + 3 });
+    await expect(swatches).toHaveCount(1);
     await page.keyboard.press('Delete');
     await expect(swatches).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 720 });

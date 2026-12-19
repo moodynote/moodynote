@@ -447,6 +447,7 @@ export const BoardCanvasScreen = () => {
   const [tool, setTool] = useState<CanvasTool>('select');
   const [stampPad, setStampPad] = useState(loadStampPad);
   const stampPanel = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
   const nextStampId = useRef(newElementId());
   const [watchedVideoId, setWatchedVideoId] = useState<ElementId | null>(null);
   const [ink, setInk] = useState<Record<StrokeTool | 'shape', { color: string; size: number }>>({
@@ -1572,10 +1573,10 @@ export const BoardCanvasScreen = () => {
     );
   };
 
-  const noteDrag = useDragToPlace(createNote);
-  const boardDrag = useDragToPlace(startBoard);
-  const linkDrag = useDragToPlace(startLink);
-  const frameDrag = useDragToPlace(createFrame);
+  const noteDrag = useDragToPlace(createNote, toolbar);
+  const boardDrag = useDragToPlace(startBoard, toolbar);
+  const linkDrag = useDragToPlace(startLink, toolbar);
+  const frameDrag = useDragToPlace(createFrame, toolbar);
 
   const createSwatch = (drop: Point | null) => {
     const size = swatchLayout(1);
@@ -1587,7 +1588,7 @@ export const BoardCanvasScreen = () => {
     setSelection([id]);
     setEditingElementId(null);
   };
-  const swatchDrag = useDragToPlace(createSwatch);
+  const swatchDrag = useDragToPlace(createSwatch, toolbar);
   const stampDrag = useDragToPlace((drop) => placeStamp(stampPad.held, drop));
 
   const chooseFileFor = (kind: FileChoiceKind) => (drop: Point | null) => {
@@ -1598,8 +1599,8 @@ export const BoardCanvasScreen = () => {
     setUnchosenPlacement(at === null ? null : { kind, at });
     (kind === 'image' ? imagePicker : filePicker).current?.click();
   };
-  const imageDrag = useDragToPlace(chooseFileFor('image'));
-  const fileDrag = useDragToPlace(chooseFileFor('file'));
+  const imageDrag = useDragToPlace(chooseFileFor('image'), toolbar);
+  const fileDrag = useDragToPlace(chooseFileFor('file'), toolbar);
 
   const takeLanding = (kind: FileChoiceKind): Landing => {
     const landing = unchosenPlacement?.kind === kind ? { corner: unchosenPlacement.at } : null;
@@ -2709,6 +2710,7 @@ export const BoardCanvasScreen = () => {
               stampDrag={stampDrag.handlers}
               stampPad={stampPad}
               stampPanel={stampPanel}
+              bar={toolbar}
               onStamp={(held) => placeStamp(held, null)}
               tool={tool}
               pendingUploadCount={upload.pendingCount}
@@ -2940,10 +2942,10 @@ const ReaderTray = ({ tool, onTool }: { tool: CanvasTool; onTool: (tool: CanvasT
   </div>
 );
 
-// A finger moving sideways scrolls the bar, and any other way drags the card out.
-const DRAGGED_TILE_CLASSES = 'cursor-grab touch-pan-x active:cursor-grabbing';
+const DRAGGED_TILE_CLASSES = 'cursor-grab touch-none select-none active:cursor-grabbing';
 
 const Toolbar = ({
+  bar,
   note,
   board,
   link,
@@ -2973,6 +2975,7 @@ const Toolbar = ({
   imagePicker,
   filePicker,
 }: {
+  bar: RefObject<HTMLDivElement | null>;
   note: PlacementHandlers;
   board: PlacementHandlers;
   link: PlacementHandlers;
@@ -3039,6 +3042,7 @@ const Toolbar = ({
           'pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-panel',
           'bg-surface p-1.5 shadow-floating',
         )}
+        ref={bar}
       >
         <Tile
           {...note}
