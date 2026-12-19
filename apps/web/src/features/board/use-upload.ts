@@ -34,10 +34,8 @@ const hasImageExtension = (name: string): boolean =>
   ACCEPTED_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));
 
 // Type or name: on Windows the browser takes the type from the registry, often leaving it empty.
-export const isUploadableImage = (file: File, limitBytes: number): boolean =>
-  file.size > 0 &&
-  file.size <= limitBytes &&
-  (ACCEPTED_MIME_TYPES.has(file.type) || hasImageExtension(file.name));
+export const isImageFile = (file: File): boolean =>
+  ACCEPTED_MIME_TYPES.has(file.type) || hasImageExtension(file.name);
 
 export const looksLikeImageUrl = (value: string): boolean => {
   try {
@@ -68,15 +66,10 @@ export type UploadKind = 'image' | 'video' | 'file';
 export const useImageLimitBytes = (): number =>
   useAuthCapabilities().data?.imageLimitBytes ?? MAX_IMAGE_BYTES;
 
-export const uploadLimitBytes = (kind: UploadKind, imageLimitBytes: number): number => {
-  switch (kind) {
-    case 'image':
-      return imageLimitBytes;
-    case 'video':
-      return MAX_VIDEO_BYTES;
-    case 'file':
-      return MAX_FILE_BYTES;
-  }
+export const uploadLimitBytes = (kind: UploadKind, file: File, imageLimitBytes: number): number => {
+  if (kind === 'image' || isImageFile(file)) return imageLimitBytes;
+
+  return kind === 'video' ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
 };
 
 const tooLargeMessage = (limitBytes: number, t: TFunction): string =>

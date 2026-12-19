@@ -586,20 +586,34 @@ test.describe('the canvas', () => {
       await (await chooser).setFiles(file);
     };
 
-    await choose('Add image', {
+    const tooLarge = page.getByText('Too large: 5 MB at most');
+    const emptyFile = page.getByText('Empty file');
+    const poster = {
       name: 'poster.png',
       mimeType: 'image/png',
       buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
-    });
-    await expect(page.getByText('Too large: 5 MB at most')).toBeVisible();
-    await expect(cards).toHaveCount(0);
+    };
+    const nothing = { name: 'brief.txt', mimeType: 'text/plain', buffer: Buffer.alloc(0) };
 
-    await choose('Add file', {
-      name: 'brief.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.alloc(0),
+    await choose('Add image', poster);
+    await expect(tooLarge).toBeVisible();
+    await choose('Add file', nothing);
+    await expect(emptyFile).toBeVisible();
+
+    await choose('Add file', poster);
+    await expect(tooLarge).toBeVisible();
+    await choose('Add file', nothing);
+    await expect(emptyFile).toBeVisible();
+
+    await page.locator('.canvas-surface').evaluate((surface) => {
+      const transfer = new DataTransfer();
+      const bytes = new Uint8Array(5 * 1024 * 1024 + 1);
+      transfer.items.add(new File([bytes], 'poster.png', { type: 'image/png' }));
+      surface.dispatchEvent(
+        new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
     });
-    await expect(page.getByText('Empty file')).toBeVisible();
+    await expect(tooLarge).toBeVisible();
     await expect(cards).toHaveCount(0);
 
     await choose('Add image', {

@@ -280,7 +280,7 @@ import { useBoardPictures } from '../export/use-board-pictures';
 import type { ExportFormat } from '../export/save';
 import {
   IMAGE_ACCEPT,
-  isUploadableImage,
+  isImageFile,
   looksLikeImageUrl,
   readDimensions,
   uploadFailure,
@@ -305,8 +305,8 @@ type Landing = Point | { corner: Point } | null;
 
 type Arrival = { as: UploadKind; file: File };
 
-const arrivalByType = (file: File, imageLimitBytes: number): Arrival => ({
-  as: isUploadableImage(file, imageLimitBytes) ? 'image' : isVideoFile(file) ? 'video' : 'file',
+const arrivalByType = (file: File): Arrival => ({
+  as: isImageFile(file) ? 'image' : isVideoFile(file) ? 'video' : 'file',
   file,
 });
 
@@ -1517,7 +1517,7 @@ export const BoardCanvasScreen = () => {
 
   const placeArrivals = async (arrivals: readonly Arrival[], drop: Landing) => {
     const refusals = arrivals.map(({ as, file }) =>
-      uploadRefusal(file, uploadLimitBytes(as, imageLimitBytes), t),
+      uploadRefusal(file, uploadLimitBytes(as, file, imageLimitBytes), t),
     );
     const refusal = refusals.find((text) => text !== null);
     if (refusal !== undefined) showToast({ text: refusal, failed: true });
@@ -1600,12 +1600,6 @@ export const BoardCanvasScreen = () => {
       }),
     );
   };
-
-  const placeFiles = (files: readonly File[], drop: Point | null) =>
-    placeArrivals(
-      files.map((file) => arrivalByType(file, imageLimitBytes)),
-      drop,
-    );
 
   const noteDrag = useDragToPlace(createNote, toolbar);
   const boardDrag = useDragToPlace(startBoard, toolbar);
@@ -1822,13 +1816,13 @@ export const BoardCanvasScreen = () => {
   }, []);
 
   const onPasted = useRef({
-    files: placeFiles,
+    arrivals: placeArrivals,
     dragged: placeDraggedUrl,
     clipping: pasteClipping,
     text: pasteText,
   });
   onPasted.current = {
-    files: placeFiles,
+    arrivals: placeArrivals,
     dragged: placeDraggedUrl,
     clipping: pasteClipping,
     text: pasteText,
@@ -1843,7 +1837,7 @@ export const BoardCanvasScreen = () => {
       const pasted = Array.from(event.clipboardData?.files ?? []);
       if (pasted.length > 0) {
         event.preventDefault();
-        void onPasted.current.files(pasted, pastePoint.current);
+        void onPasted.current.arrivals(pasted.map(arrivalByType), pastePoint.current);
         return;
       }
 
@@ -2231,7 +2225,7 @@ export const BoardCanvasScreen = () => {
             const at = { x: event.clientX, y: event.clientY };
             const dropped = Array.from(event.dataTransfer.files);
             if (dropped.length > 0) {
-              void placeFiles(dropped, at);
+              void placeArrivals(dropped.map(arrivalByType), at);
               return;
             }
 
