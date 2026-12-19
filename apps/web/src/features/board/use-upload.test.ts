@@ -1,42 +1,52 @@
-import { MAX_FILE_BYTES, MAX_IMAGE_BYTES } from '@moodynote/shared-types';
+import { MAX_FILE_BYTES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from '@moodynote/shared-types';
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { ApiRequestError } from '../../lib/api-client';
-import { IMAGE_ACCEPT, isUploadableImage, uploadFailure, uploadRefusal } from './use-upload';
+import {
+  IMAGE_ACCEPT,
+  isUploadableImage,
+  uploadFailure,
+  uploadLimitBytes,
+  uploadRefusal,
+} from './use-upload';
 
 const file = (name: string, type: string, bytes = 16): File =>
   new File([new ArrayBuffer(bytes)], name, { type });
 
 describe('isUploadableImage', () => {
   it('takes a file whose declared type is an accepted image', () => {
-    expect(isUploadableImage(file('shot.png', 'image/png'))).toBe(true);
+    expect(isUploadableImage(file('shot.png', 'image/png'), MAX_IMAGE_BYTES)).toBe(true);
   });
 
   it('takes an image the browser could not name', () => {
-    expect(isUploadableImage(file('loop.gif', ''))).toBe(true);
-    expect(isUploadableImage(file('loop.gif', 'application/octet-stream'))).toBe(true);
+    expect(isUploadableImage(file('loop.gif', ''), MAX_IMAGE_BYTES)).toBe(true);
+    expect(isUploadableImage(file('loop.gif', 'application/octet-stream'), MAX_IMAGE_BYTES)).toBe(
+      true,
+    );
   });
 
   it('does not care how the extension is spelled', () => {
-    expect(isUploadableImage(file('LOOP.GIF', ''))).toBe(true);
-    expect(isUploadableImage(file('photo.JPEG', ''))).toBe(true);
+    expect(isUploadableImage(file('LOOP.GIF', ''), MAX_IMAGE_BYTES)).toBe(true);
+    expect(isUploadableImage(file('photo.JPEG', ''), MAX_IMAGE_BYTES)).toBe(true);
   });
 
   it('takes an image whose name says nothing, when its type does', () => {
-    expect(isUploadableImage(file('clipboard', 'image/png'))).toBe(true);
+    expect(isUploadableImage(file('clipboard', 'image/png'), MAX_IMAGE_BYTES)).toBe(true);
   });
 
   it('leaves anything that is neither', () => {
-    expect(isUploadableImage(file('notes.txt', 'text/plain'))).toBe(false);
-    expect(isUploadableImage(file('drawing.svg', 'image/svg+xml'))).toBe(false);
+    expect(isUploadableImage(file('notes.txt', 'text/plain'), MAX_IMAGE_BYTES)).toBe(false);
+    expect(isUploadableImage(file('drawing.svg', 'image/svg+xml'), MAX_IMAGE_BYTES)).toBe(false);
   });
 
   it('leaves an empty file, which is not a zero-byte image', () => {
-    expect(isUploadableImage(file('shot.png', 'image/png', 0))).toBe(false);
+    expect(isUploadableImage(file('shot.png', 'image/png', 0), MAX_IMAGE_BYTES)).toBe(false);
   });
 
   it('leaves a file over the instance limit', () => {
-    expect(isUploadableImage(file('huge.gif', 'image/gif', MAX_IMAGE_BYTES + 1))).toBe(false);
+    expect(
+      isUploadableImage(file('huge.gif', 'image/gif', MAX_IMAGE_BYTES + 1), MAX_IMAGE_BYTES),
+    ).toBe(false);
   });
 });
 
@@ -50,23 +60,27 @@ describe('IMAGE_ACCEPT', () => {
 const t = ((key: string, values?: { limit: string }) =>
   values === undefined ? key : `${key} ${values.limit}`) as TFunction;
 
-describe('uploadRefusal', () => {
-  it('lets a file go up to the limit of its kind', () => {
-    expect(uploadRefusal('image', file('shot.png', 'image/png', MAX_IMAGE_BYTES), t)).toBeNull();
-    expect(uploadRefusal('file', file('shot.png', 'image/png', MAX_IMAGE_BYTES + 1), t)).toBeNull();
-  });
+const MEGABYTE = 1024 * 1024;
 
-  it('names the limit a file is over', () => {
-    expect(uploadRefusal('image', file('shot.png', 'image/png', MAX_IMAGE_BYTES + 1), t)).toBe(
-      'upload.tooLarge 25 MB',
-    );
-    expect(uploadRefusal('file', file('a.zip', 'application/zip', MAX_FILE_BYTES + 1), t)).toBe(
-      'upload.tooLarge 50 MB',
+describe('uploadRefusal', () => {
+  it('lets a file go up to its limit, and names the limit over it', () => {
+    const limit = 5 * MEGABYTE;
+    expect(uploadRefusal(file('shot.png', 'image/png', limit), limit, t)).toBeNull();
+    expect(uploadRefusal(file('shot.png', 'image/png', limit + 1), limit, t)).toBe(
+      'upload.tooLarge 5 MB',
     );
   });
 
   it('says a file is empty', () => {
-    expect(uploadRefusal('file', file('brief.txt', 'text/plain', 0), t)).toBe('upload.empty');
+    expect(uploadRefusal(file('brief.txt', 'text/plain', 0), MEGABYTE, t)).toBe('upload.empty');
+  });
+});
+
+describe('uploadLimitBytes', () => {
+  it('holds only an image to the limit of the instance', () => {
+    expect(uploadLimitBytes('image', MEGABYTE)).toBe(MEGABYTE);
+    expect(uploadLimitBytes('file', MEGABYTE)).toBe(MAX_FILE_BYTES);
+    expect(uploadLimitBytes('video', MEGABYTE)).toBe(MAX_VIDEO_BYTES);
   });
 });
 
@@ -75,6 +89,15 @@ describe('uploadFailure', () => {
     const refused = new ApiRequestError(415, { code: 'UPLOAD_TYPE_NOT_ALLOWED', message: '' });
     const translate = ((key: string) => `text of ${key}`) as TFunction;
     expect(uploadFailure(refused, translate)).toBe('text of error.UPLOAD_TYPE_NOT_ALLOWED');
+  });
+
+  it('names the limit the server refused the file for', () => {
+    const refused = new ApiRequestError(413, {
+      code: 'UPLOAD_TOO_LARGE',
+      message: '',
+      details: { limitBytes: 2 * MEGABYTE },
+    });
+    expect(uploadFailure(refused, t)).toBe('upload.tooLarge 2 MB');
   });
 
   it('says only that it failed when the request never got an answer', () => {

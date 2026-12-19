@@ -12,6 +12,7 @@ import type { TFunction } from 'i18next';
 import { useCallback, useState } from 'react';
 import { ApiRequestError, apiRequest, apiUploadBytes, apiUploadFile } from '../../lib/api-client';
 import { errorMessage } from '../../lib/error-message';
+import { useAuthCapabilities } from '../auth/use-auth';
 import { formatSize } from './canvas/files';
 
 const ACCEPTED_MIME_TYPES = new Set<string>(IMAGE_MIME_TYPES);
@@ -33,9 +34,9 @@ const hasImageExtension = (name: string): boolean =>
   ACCEPTED_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));
 
 // Type or name: on Windows the browser takes the type from the registry, often leaving it empty.
-export const isUploadableImage = (file: File): boolean =>
+export const isUploadableImage = (file: File, limitBytes: number): boolean =>
   file.size > 0 &&
-  file.size <= MAX_IMAGE_BYTES &&
+  file.size <= limitBytes &&
   (ACCEPTED_MIME_TYPES.has(file.type) || hasImageExtension(file.name));
 
 export const looksLikeImageUrl = (value: string): boolean => {
@@ -64,24 +65,40 @@ export const readDimensions = (file: File): Promise<{ width: number; height: num
 
 export type UploadKind = 'image' | 'video' | 'file';
 
-const UPLOAD_LIMIT_BYTES: Record<UploadKind, number> = {
-  image: MAX_IMAGE_BYTES,
-  video: MAX_VIDEO_BYTES,
-  file: MAX_FILE_BYTES,
+export const useImageLimitBytes = (): number =>
+  useAuthCapabilities().data?.imageLimitBytes ?? MAX_IMAGE_BYTES;
+
+export const uploadLimitBytes = (kind: UploadKind, imageLimitBytes: number): number => {
+  switch (kind) {
+    case 'image':
+      return imageLimitBytes;
+    case 'video':
+      return MAX_VIDEO_BYTES;
+    case 'file':
+      return MAX_FILE_BYTES;
+  }
 };
 
-/** Why a file is not worth sending, or null when it can go. */
-export const uploadRefusal = (kind: UploadKind, file: File, t: TFunction): string | null => {
-  if (file.size === 0) return t('upload.empty');
+const tooLargeMessage = (limitBytes: number, t: TFunction): string =>
+  t('upload.tooLarge', { limit: formatSize(limitBytes).replace('.0 ', ' ') });
 
-  const limitBytes = UPLOAD_LIMIT_BYTES[kind];
-  if (file.size > limitBytes) return t('upload.tooLarge', { limit: formatSize(limitBytes) });
+/** Why a file is not worth sending, or null when it can go. */
+export const uploadRefusal = (file: File, limitBytes: number, t: TFunction): string | null => {
+  if (file.size === 0) return t('upload.empty');
+  if (file.size > limitBytes) return tooLargeMessage(limitBytes, t);
 
   return null;
 };
 
-export const uploadFailure = (error: unknown, t: TFunction): string =>
-  error instanceof ApiRequestError ? errorMessage(error, t) : t('upload.failed');
+export const uploadFailure = (error: unknown, t: TFunction): string => {
+  if (!(error instanceof ApiRequestError)) return t('upload.failed');
+
+  const limitBytes = error.details?.limitBytes;
+  const isOverLimit = error.code === 'UPLOAD_TOO_LARGE' && typeof limitBytes === 'number';
+  if (isOverLimit && limitBytes > 0) return tooLargeMessage(limitBytes, t);
+
+  return errorMessage(error, t);
+};
 
 export type UploadState = {
   pendingCount: number;

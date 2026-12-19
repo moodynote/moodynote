@@ -570,6 +570,11 @@ test.describe('the canvas', () => {
 
   // The first page of a PDF needs poppler in the API.
   test('a file that cannot be uploaded says so', async ({ page }) => {
+    await page.route('**/api/auth/capabilities', async (route) => {
+      const answer = await route.fetch();
+      const capabilities = (await answer.json()) as Record<string, unknown>;
+      await route.fulfill({ json: { ...capabilities, imageLimitBytes: 5 * 1024 * 1024 } });
+    });
     await openCanvas(page);
     const cards = page.locator('[data-element-id]');
     const choose = async (
@@ -584,9 +589,9 @@ test.describe('the canvas', () => {
     await choose('Add image', {
       name: 'poster.png',
       mimeType: 'image/png',
-      buffer: Buffer.alloc(25 * 1024 * 1024 + 1),
+      buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
     });
-    await expect(page.getByText('Too large: 25 MB at most')).toBeVisible();
+    await expect(page.getByText('Too large: 5 MB at most')).toBeVisible();
     await expect(cards).toHaveCount(0);
 
     await choose('Add file', {

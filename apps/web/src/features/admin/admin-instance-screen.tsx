@@ -1,4 +1,4 @@
-import type { InstanceSettings } from '@moodynote/shared-types';
+import { MAX_IMAGE_BYTES, type InstanceSettings } from '@moodynote/shared-types';
 import { Checkbox, TextField } from '@moodynote/ui';
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,6 +43,7 @@ export const AdminGeneralScreen = () => {
             <InstanceNameSetting saved={settings.instanceName} />
             <NumberSetting
               errorField="uploadLimits.imageBytes"
+              max={MAX_IMAGE_BYTES / MEGABYTE}
               min={1}
               name={t('admin.imageLimit')}
               patch={(megabytes) => ({

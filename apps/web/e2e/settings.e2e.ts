@@ -212,6 +212,8 @@ test.describe("a setting's row", () => {
     await uploadLimit.press('Enter');
     await expect(page.getByText('At least 1.')).toBeVisible();
     await expect(uploadLimit).toBeFocused();
+    await uploadLimit.fill('26');
+    await expect(page.getByText('At most 25.')).toBeVisible();
     await uploadLimit.fill('2.5');
     await expect(page.getByText('Check this value.')).toBeVisible();
     await uploadLimit.press('Escape');
