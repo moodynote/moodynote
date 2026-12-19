@@ -4,6 +4,7 @@ import { expect, openCanvas, waitUntilSaved, test, typeInNote } from './support'
 type ScreenPoint = { x: number; y: number };
 
 const REST_MS = 700;
+const STILL_MS = 100;
 
 const sendTouch = (
   cdp: CDPSession,
@@ -29,6 +30,9 @@ const slide = async (
       { x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 },
     ]);
   }
+  // Chromium swallows the tap that follows a finger lifted in full swing.
+  await page.waitForTimeout(STILL_MS);
+  await sendTouch(cdp, 'touchMove', [to]);
   await sendTouch(cdp, 'touchEnd', []);
 };
 
@@ -98,15 +102,16 @@ test.describe('a finger on the board', () => {
 
   test('drags a card out of the toolbar, and slides the toolbar sideways', async ({ page }) => {
     await openCanvas(page);
-    await page.setViewportSize({ width: 402, height: 714 });
+    await page.setViewportSize({ width: 660, height: 900 });
     const cdp = await page.context().newCDPSession(page);
 
-    const swatchTile = page.getByRole('button', { name: 'Add swatch' });
-    await expect(swatchTile).not.toBeInViewport({ ratio: 1 });
+    const stampTile = page.getByRole('button', { name: 'Stamp' });
+    await expect(stampTile).not.toBeInViewport({ ratio: 1 });
     const imageTile = await centreOf(page.getByRole('button', { name: 'Add image' }));
     await slide(cdp, page, imageTile, { x: imageTile.x - 180, y: imageTile.y });
-    await expect(swatchTile).toBeInViewport({ ratio: 1 });
+    await expect(stampTile).toBeInViewport({ ratio: 1 });
 
+    const swatchTile = page.getByRole('button', { name: 'Add swatch' });
     const swatches = page.locator('[data-element-type="color_swatch"]');
     await expect(swatches).toHaveCount(0);
     const swatchCentre = await centreOf(swatchTile);
@@ -121,6 +126,34 @@ test.describe('a finger on the board', () => {
     await expect(swatches).toHaveCount(1);
     await page.keyboard.press('Delete');
     await expect(swatches).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await waitUntilSaved(page);
+  });
+
+  test('drags a card out of the foot of a phone, and out of its sheet', async ({ page }) => {
+    await openCanvas(page);
+    await page.setViewportSize({ width: 390, height: 700 });
+    const cdp = await page.context().newCDPSession(page);
+    const tools = page.getByRole('group', { name: 'Tools', exact: true });
+    const sheet = page.getByRole('dialog', { name: 'Tools', exact: true });
+
+    const noteTile = await centreOf(tools.getByRole('button', { name: 'Add note' }));
+    await slide(cdp, page, noteTile, { x: 200, y: 240 });
+    const note = page.locator('[data-element-type="note"]');
+    await expect(note).toHaveCount(1);
+    await expect(page.locator('[contenteditable="true"]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Delete');
+    await expect(note).toHaveCount(0);
+
+    await tools.getByRole('button', { name: 'Tools' }).click();
+    const swatchTile = await centreOf(sheet.getByRole('button', { name: 'Add swatch' }));
+    await slide(cdp, page, swatchTile, { x: 200, y: 240 });
+    await expect(sheet).toBeHidden();
+    const swatch = page.locator('[data-element-type="color_swatch"]');
+    await expect(swatch).toHaveCount(1);
+    await page.keyboard.press('Delete');
+    await expect(swatch).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 720 });
     await waitUntilSaved(page);
   });

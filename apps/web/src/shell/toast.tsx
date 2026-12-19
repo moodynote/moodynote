@@ -39,7 +39,7 @@ export const ToastHost = () => {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-28 z-[var(--z-popover)] flex justify-center px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-28 max-sm:bottom-40 z-[var(--z-popover)] flex justify-center px-4"
       role="status"
     >
       {toast !== null && (

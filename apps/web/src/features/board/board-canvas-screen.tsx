@@ -81,6 +81,8 @@ import { heldClipping, holdClipping } from './canvas/clipboard';
 import { CanvasTools } from './canvas/canvas-tools';
 import { Toolbar, type ToolbarProps } from './canvas/toolbar';
 import { BoardMenu } from './phone/board-menu';
+import { PhoneFoot } from './phone/foot';
+import { PhoneReaderTools, PhoneTools } from './phone/phone-tools';
 import { Minimap } from './canvas/minimap';
 import { VideoOverlay } from './canvas/video-view';
 import {
@@ -2740,8 +2742,8 @@ export const BoardCanvasScreen = () => {
             />
           )}
 
-          {!readOnly && <Toolbar {...toolbarProps} bar={toolbar} />}
-          {readOnly && <ReaderTray onTool={chooseTool} tool={tool} />}
+          {!isPhone && !readOnly && <Toolbar {...toolbarProps} bar={toolbar} />}
+          {!isPhone && readOnly && <ReaderTray onTool={chooseTool} tool={tool} />}
 
           {versionPreview === null ? (
             <FollowStrip boardId={boardId} workspaceId={workspaceId} />
@@ -2780,23 +2782,34 @@ export const BoardCanvasScreen = () => {
             )}
           </Presence>
 
-          <div
-            className="absolute bottom-24 right-6 flex flex-col items-end gap-2 min-[1420px]:bottom-6"
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            {minimap}
-            <ZoomControls
-              isMinimapShown={isMinimapShown}
-              onFit={fitBoard}
-              onMinimap={toggleMinimap}
-              onIn={() => zoomBy(ZOOM_STEP)}
-              onOut={() => zoomBy(1 / ZOOM_STEP)}
-              onReset={() => zoomTo(1)}
-              onView={changeView}
-              scale={viewport.scale}
-              view={view}
-            />
-          </div>
+          {isPhone ? (
+            <PhoneFoot>
+              <div className="self-end">{minimap}</div>
+              {readOnly ? (
+                <PhoneReaderTools onFit={fitBoard} onTool={chooseTool} tool={tool} />
+              ) : (
+                <PhoneTools {...toolbarProps} onFit={fitBoard} />
+              )}
+            </PhoneFoot>
+          ) : (
+            <div
+              className="absolute bottom-24 right-6 flex flex-col items-end gap-2 min-[1420px]:bottom-6"
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              {minimap}
+              <ZoomControls
+                isMinimapShown={isMinimapShown}
+                onFit={fitBoard}
+                onMinimap={toggleMinimap}
+                onIn={() => zoomBy(ZOOM_STEP)}
+                onOut={() => zoomBy(1 / ZOOM_STEP)}
+                onReset={() => zoomTo(1)}
+                onView={changeView}
+                scale={viewport.scale}
+                view={view}
+              />
+            </div>
+          )}
         </div>
 
         {isPhone && (

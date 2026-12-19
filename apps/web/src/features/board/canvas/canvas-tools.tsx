@@ -13,7 +13,7 @@ import { InkSwatches, PaperSwatches } from './palette-swatches';
 import { HIGHLIGHTER_OPACITY, type StrokeTool } from './stroke';
 import { Glyph, TOOL_KEYS, Tile } from './tool-tile';
 
-const TOOL_GLYPH: Record<Exclude<CanvasTool, 'select'>, ReactNode> = {
+export const TOOL_GLYPH: Record<Exclude<CanvasTool, 'select'>, ReactNode> = {
   arrow: (
     <>
       <path d="M5 19 19 5" />
@@ -63,7 +63,7 @@ const TOOL_GLYPH: Record<Exclude<CanvasTool, 'select'>, ReactNode> = {
   ),
 };
 
-type ModalTool = Exclude<CanvasTool, 'select'>;
+export type ModalTool = Exclude<CanvasTool, 'select'>;
 
 export const TOOL_GROUPS = {
   draw: ['pen', 'marker', 'highlighter', 'eraser'],
@@ -81,6 +81,23 @@ const isGroup = (entry: ModalTool | ToolGroup): entry is ToolGroup => entry in T
 
 export type ToolEntry = ModalTool | ToolGroup;
 
+/** The tool of each group that a press on the group takes up again. */
+export const useLastToolOfGroup = (tool: CanvasTool): Record<ToolGroup, ModalTool> => {
+  const [lastToolOfGroup, setLastToolOfGroup] = useState<Record<ToolGroup, ModalTool>>({
+    draw: 'pen',
+    shape: 'rectangle',
+  });
+  const heldGroup = groupOf(tool);
+  useEffect(() => {
+    if (heldGroup === null) return;
+    setLastToolOfGroup((current) =>
+      current[heldGroup] === tool ? current : { ...current, [heldGroup]: tool },
+    );
+  }, [heldGroup, tool]);
+
+  return lastToolOfGroup;
+};
+
 const TOOLBAR_ENTRIES: readonly ToolEntry[] = ['arrow', 'draw', 'shape', 'sticker', 'laser'];
 
 export const CanvasTools = ({
@@ -93,17 +110,8 @@ export const CanvasTools = ({
   offeredEntries?: readonly ToolEntry[];
 }) => {
   const { t } = useTranslation();
-  const [lastToolOfGroup, setLastToolOfGroup] = useState<Record<ToolGroup, ModalTool>>({
-    draw: 'pen',
-    shape: 'rectangle',
-  });
+  const lastToolOfGroup = useLastToolOfGroup(tool);
   const heldGroup = groupOf(tool);
-  useEffect(() => {
-    if (heldGroup === null) return;
-    setLastToolOfGroup((current) =>
-      current[heldGroup] === tool ? current : { ...current, [heldGroup]: tool },
-    );
-  }, [heldGroup, tool]);
 
   return (
     <>
@@ -183,7 +191,13 @@ export const ToolSettings = ({
       {(isStrokeTool(tool) || isShapeTool(tool)) && (
         <>
           <span aria-hidden className="mx-1 h-5 w-px bg-border" />
-          <InkControls color={color} onColor={onColor} onSize={onSize} size={size} tool={tool} />
+          <div className="flex items-center gap-1">
+            <InkColors color={color} onColor={onColor} tool={tool} />
+          </div>
+          <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+          <div className="flex items-center gap-1">
+            <InkSizes color={color} onSize={onSize} size={size} tool={tool} />
+          </div>
         </>
       )}
     </div>
@@ -192,57 +206,64 @@ export const ToolSettings = ({
 
 const MAX_PREVIEW_DOT_SIZE = 18;
 
-const InkControls = ({
+type InkTool = StrokeTool | ShapeTool;
+
+const swatchStyleOf = (tool: InkTool) =>
+  tool === 'highlighter' ? { opacity: HIGHLIGHTER_OPACITY + 0.3 } : undefined;
+
+export const InkColors = ({
+  tool,
+  color,
+  onColor,
+}: {
+  tool: InkTool;
+  color: string;
+  onColor: (hex: string) => void;
+}) => {
+  const Swatches = tool === 'highlighter' ? PaperSwatches : InkSwatches;
+
+  return <Swatches current={color} onPick={onColor} swatchStyle={swatchStyleOf(tool)} />;
+};
+
+export const InkSizes = ({
   tool,
   color,
   size,
-  onColor,
   onSize,
 }: {
-  tool: StrokeTool | ShapeTool;
+  tool: InkTool;
   color: string;
   size: number;
-  onColor: (hex: string) => void;
   onSize: (size: number) => void;
 }) => {
   const { t } = useTranslation();
-  const Swatches = tool === 'highlighter' ? PaperSwatches : InkSwatches;
-  const swatchStyle = tool === 'highlighter' ? { opacity: HIGHLIGHTER_OPACITY + 0.3 } : undefined;
   const sizes = isStrokeTool(tool) ? STROKE_SIZES[tool] : SHAPE_SIZES;
-  // A swatch previews the painted colour, which differs from the stored hex in the dark theme.
-  const paint = (hex: string) => (tool === 'highlighter' ? paperBackground(hex) : inkColor(hex));
 
   return (
     <>
-      <div className="flex items-center gap-1">
-        <Swatches current={color} onPick={onColor} swatchStyle={swatchStyle} />
-      </div>
-
-      <span aria-hidden className="mx-1 h-5 w-px bg-border" />
-
-      <div className="flex items-center gap-1">
-        {sizes.map((option, step) => (
-          <Button
-            aria-label={t(`canvas.strokeSize.${['thin', 'medium', 'thick'][step] ?? 'medium'}`)}
-            aria-pressed={option === size}
-            key={option}
-            onClick={() => onSize(option)}
-            selected={option === size}
-            size="icon-sm"
-            variant="tool"
-          >
-            <span
-              className="rounded-full"
-              style={{
-                background: paint(color),
-                height: Math.min(option, MAX_PREVIEW_DOT_SIZE),
-                width: Math.min(option, MAX_PREVIEW_DOT_SIZE),
-                ...swatchStyle,
-              }}
-            />
-          </Button>
-        ))}
-      </div>
+      {sizes.map((option, step) => (
+        <Button
+          aria-label={t(`canvas.strokeSize.${['thin', 'medium', 'thick'][step] ?? 'medium'}`)}
+          aria-pressed={option === size}
+          className="max-sm:size-11 max-sm:rounded-control"
+          key={option}
+          onClick={() => onSize(option)}
+          selected={option === size}
+          size="icon-sm"
+          variant="tool"
+        >
+          <span
+            className="rounded-full"
+            style={{
+              // The painted colour, which differs from the stored hex in the dark theme.
+              background: tool === 'highlighter' ? paperBackground(color) : inkColor(color),
+              height: Math.min(option, MAX_PREVIEW_DOT_SIZE),
+              width: Math.min(option, MAX_PREVIEW_DOT_SIZE),
+              ...swatchStyleOf(tool),
+            }}
+          />
+        </Button>
+      ))}
     </>
   );
 };
