@@ -2,7 +2,7 @@ import { Button } from '@moodynote/ui';
 import { useTranslation } from 'react-i18next';
 import { CurvatureGlyph, HeadGlyph, LineStyleGlyph } from './arrow-glyph';
 import { ARROWHEADS, CURVATURES, LINE_STYLES, type ArrowEndKey, type ArrowStyle } from './arrows';
-import { InkSwatches } from './ink-swatches';
+import { InkSwatches } from './palette-swatches';
 
 export const ArrowSettings = ({
   style,

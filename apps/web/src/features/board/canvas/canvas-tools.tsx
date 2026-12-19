@@ -1,7 +1,6 @@
-import { Button, INK_PALETTE, NOTE_PALETTE, cn, inkColor, paperBackground } from '@moodynote/ui';
+import { Button, inkColor, paperBackground } from '@moodynote/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CustomSwatch } from './custom-swatch';
 import {
   SHAPE_SIZES,
   STROKE_SIZES,
@@ -10,8 +9,8 @@ import {
   type CanvasTool,
   type ShapeTool,
 } from './drawing';
+import { InkSwatches, PaperSwatches } from './palette-swatches';
 import { HIGHLIGHTER_OPACITY, type StrokeTool } from './stroke';
-
 import { Glyph, TOOL_KEYS, Tile } from './tool-tile';
 
 const TOOL_GLYPH: Record<Exclude<CanvasTool, 'select'>, ReactNode> = {
@@ -207,7 +206,8 @@ const InkControls = ({
   onSize: (size: number) => void;
 }) => {
   const { t } = useTranslation();
-  const palette = tool === 'highlighter' ? NOTE_PALETTE : INK_PALETTE;
+  const Swatches = tool === 'highlighter' ? PaperSwatches : InkSwatches;
+  const swatchStyle = tool === 'highlighter' ? { opacity: HIGHLIGHTER_OPACITY + 0.3 } : undefined;
   const sizes = isStrokeTool(tool) ? STROKE_SIZES[tool] : SHAPE_SIZES;
   // A swatch previews the painted colour, which differs from the stored hex in the dark theme.
   const paint = (hex: string) => (tool === 'highlighter' ? paperBackground(hex) : inkColor(hex));
@@ -215,30 +215,7 @@ const InkControls = ({
   return (
     <>
       <div className="flex items-center gap-1">
-        {palette.map((entry) => (
-          <button
-            aria-label={t(`color.${entry.name}`)}
-            aria-pressed={entry.hex === color}
-            className={cn(
-              'size-5 rounded-full border transition-transform hover:scale-110',
-              entry.hex === color ? 'border-foreground' : 'border-border',
-            )}
-            key={entry.name}
-            onClick={() => onColor(entry.hex)}
-            style={{
-              background: paint(entry.hex),
-              opacity: tool === 'highlighter' ? HIGHLIGHTER_OPACITY + 0.3 : 1,
-            }}
-            type="button"
-          />
-        ))}
-        <CustomSwatch
-          isSelected={!palette.some((entry) => entry.hex === color)}
-          current={color}
-          onPick={onColor}
-          paint={paint}
-          swatchStyle={{ opacity: tool === 'highlighter' ? HIGHLIGHTER_OPACITY + 0.3 : 1 }}
-        />
+        <Swatches current={color} onPick={onColor} swatchStyle={swatchStyle} />
       </div>
 
       <span aria-hidden className="mx-1 h-5 w-px bg-border" />
@@ -259,8 +236,8 @@ const InkControls = ({
               style={{
                 background: paint(color),
                 height: Math.min(option, MAX_PREVIEW_DOT_SIZE),
-                opacity: tool === 'highlighter' ? HIGHLIGHTER_OPACITY + 0.3 : 1,
                 width: Math.min(option, MAX_PREVIEW_DOT_SIZE),
+                ...swatchStyle,
               }}
             />
           </Button>

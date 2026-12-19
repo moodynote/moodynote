@@ -1,5 +1,5 @@
 import type { ElementId } from '@moodynote/shared-types';
-import { Button, NOTE_PALETTE, cn, paperBackground } from '@moodynote/ui';
+import { Button, cn } from '@moodynote/ui';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExportMenu, ExportSpinner, useExportRun } from '../../export/export-menu';
@@ -15,7 +15,7 @@ import { elementColor, noteVariant, type CanvasElement } from './elements';
 import { DEFAULT_FRAME_COLOR, readFrame } from './frames';
 import type { Rect, Viewport } from './geometry';
 import { IconGlyph } from './icon-glyph';
-import { InkSwatches } from './ink-swatches';
+import { InkSwatches, PaperSwatches } from './palette-swatches';
 import { outlineBox } from './selection';
 import { TagEditor } from '../tag-editor';
 import { stampInk } from './stickers';
@@ -156,26 +156,10 @@ export const SelectionToolbar = ({
         {(isNote || isFrame) && (
           <>
             <div className="flex items-center gap-0.5 pr-1">
-              {NOTE_PALETTE.map((entry) => (
-                <button
-                  aria-label={t(`color.${entry.name}`)}
-                  aria-pressed={entry.hex === currentColor}
-                  className={cn(
-                    'size-5 rounded-full border transition-transform hover:scale-110',
-                    entry.hex === currentColor ? 'border-foreground' : 'border-border',
-                  )}
-                  key={entry.name}
-                  onClick={() => onColor(element.id, entry.hex)}
-                  style={{ background: paperBackground(entry.hex) }}
-                  type="button"
-                />
-              ))}
-              <CustomSwatch
-                isSelected={!NOTE_PALETTE.some((entry) => entry.hex === currentColor)}
+              <PaperSwatches
                 current={currentColor}
                 onPick={(hex) => onColor(element.id, hex)}
-                openDown={flippedBelow}
-                paint={paperBackground}
+                pickerOpensDown={flippedBelow}
               />
             </div>
 

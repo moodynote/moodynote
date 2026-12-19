@@ -1,7 +1,7 @@
 import { Button, inkColor } from '@moodynote/ui';
 import type { KeyboardEvent, MouseEvent, PointerEvent, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { InkSwatches } from './ink-swatches';
+import { InkSwatches } from './palette-swatches';
 import { StampField } from './stamp-field';
 import { StampView } from './stamp-view';
 import { STAMP_TILES, inkFor, stampOf, withInk, withWord, type StampPad } from './stickers';

@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { hexToHsv, hsvToHex, type Hsv } from './color-math';
 import { loadRecentColors, rememberColor } from './recent-colors';
+import { SwatchDot } from './swatch-dot';
 
 const WHEEL = 'conic-gradient(#e5484d, #f5a524, #46a758, #00a2c7, #3e63dd, #ab4aba, #e5484d)';
 
@@ -116,13 +117,9 @@ const ColorPicker = ({
       {recents.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
           {recents.map((hex) => (
-            <button
+            <SwatchDot
               aria-label={hex}
               aria-pressed={hex === hexField}
-              className={cn(
-                'size-5 rounded-full border transition-transform hover:scale-110',
-                hex === hexField ? 'border-foreground' : 'border-border',
-              )}
               key={hex}
               onClick={() => {
                 const parsed = hexToHsv(hex);
@@ -132,9 +129,9 @@ const ColorPicker = ({
                   onPick(hex);
                 }
               }}
+              selected={hex === hexField}
               style={{ background: paint(hex) }}
               title={hex}
-              type="button"
             />
           ))}
         </div>
@@ -154,7 +151,7 @@ export const CustomSwatch = ({
   current: string;
   isSelected: boolean;
   paint: (hex: string) => string;
-  swatchStyle?: CSSProperties;
+  swatchStyle?: CSSProperties | undefined;
   openDown?: boolean;
   onPick: (hex: string) => void;
 }) => {
@@ -224,18 +221,13 @@ export const CustomSwatch = ({
 
   return (
     <span className="relative" ref={wrapperRef}>
-      <button
+      <SwatchDot
         aria-expanded={open}
         aria-label={t('color.custom')}
-        className={cn(
-          'block size-5 rounded-full border transition-transform hover:scale-110',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-          isSelected ? 'border-foreground' : 'border-border',
-        )}
         onClick={() => (open ? close() : setOpen(true))}
+        selected={isSelected}
         style={isSelected ? { background: paint(current), ...swatchStyle } : { background: WHEEL }}
         title={t('color.custom')}
-        type="button"
       />
       {open && (
         <div
