@@ -81,6 +81,7 @@ import { heldClipping, holdClipping } from './canvas/clipboard';
 import { CanvasTools } from './canvas/canvas-tools';
 import { Toolbar, type ToolbarProps } from './canvas/toolbar';
 import { BoardMenu } from './phone/board-menu';
+import { CardFoot, CommentFoot, GroupFoot } from './phone/card-foot';
 import { PhoneFoot } from './phone/foot';
 import { PhoneReaderTools, PhoneTools } from './phone/phone-tools';
 import { Minimap } from './canvas/minimap';
@@ -2132,6 +2133,21 @@ export const BoardCanvasScreen = () => {
               false,
             ),
         };
+  const chosenCard =
+    cardActions !== null ? (
+      <CardFoot {...cardActions} key={cardActions.element.id} />
+    ) : groupActions !== null ? (
+      <GroupFoot {...groupActions} />
+    ) : undefined;
+  const commentableElement =
+    readOnly &&
+    versionPreview === null &&
+    commentRights.canComment &&
+    selectedElement !== null &&
+    selectedElement.type !== 'arrow' &&
+    commentingElementId !== selectedElement.id
+      ? selectedElement
+      : null;
   const changeView = readOnly
     ? undefined
     : (patch: Partial<BoardViewSettings>) => {
@@ -2592,7 +2608,7 @@ export const BoardCanvasScreen = () => {
           {groupBox !== null && (
             <>
               <GroupOutline box={groupBox} viewport={viewport} />
-              {groupActions !== null && (
+              {!isPhone && groupActions !== null && (
                 <GroupToolbar {...groupActions} box={groupBox} viewport={viewport} />
               )}
             </>
@@ -2626,22 +2642,19 @@ export const BoardCanvasScreen = () => {
             />
           )}
 
-          <Presence present={cardActions !== null}>
-            {cardActions !== null && <SelectionToolbar {...cardActions} viewport={viewport} />}
+          <Presence present={!isPhone && cardActions !== null}>
+            {!isPhone && cardActions !== null && (
+              <SelectionToolbar {...cardActions} viewport={viewport} />
+            )}
           </Presence>
 
-          {readOnly &&
-            versionPreview === null &&
-            commentRights.canComment &&
-            selectedElement !== null &&
-            selectedElement.type !== 'arrow' &&
-            commentingElementId !== selectedElement.id && (
-              <CommentToolbar
-                element={selectedElement}
-                onComment={() => setCommentingElementId(selectedElement.id)}
-                viewport={viewport}
-              />
-            )}
+          {!isPhone && commentableElement !== null && (
+            <CommentToolbar
+              element={commentableElement}
+              onComment={() => setCommentingElementId(commentableElement.id)}
+              viewport={viewport}
+            />
+          )}
 
           <Presence present={commentingElement !== null}>
             {commentingElement !== null && (
@@ -2775,9 +2788,13 @@ export const BoardCanvasScreen = () => {
             <PhoneFoot>
               <div className="self-end">{minimap}</div>
               {readOnly ? (
-                <PhoneReaderTools onFit={fitBoard} onTool={chooseTool} tool={tool} />
+                <PhoneReaderTools onFit={fitBoard} onTool={chooseTool} tool={tool}>
+                  {commentableElement !== null && (
+                    <CommentFoot onComment={() => setCommentingElementId(commentableElement.id)} />
+                  )}
+                </PhoneReaderTools>
               ) : (
-                <PhoneTools {...toolbarProps} onFit={fitBoard} />
+                <PhoneTools {...toolbarProps} chosenCard={chosenCard} onFit={fitBoard} />
               )}
             </PhoneFoot>
           ) : (

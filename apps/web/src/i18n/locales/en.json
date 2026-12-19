@@ -206,6 +206,13 @@
     "star": "Add to favourites",
     "unstar": "Remove from favourites"
   },
+  "foot": {
+    "color": "Colour",
+    "colors": "Colours",
+    "style": "Style",
+    "align": "Align",
+    "more": "More"
+  },
   "tile": {
     "note": "Note",
     "board": "Board",

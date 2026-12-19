@@ -1956,28 +1956,3 @@ test.describe('the canvas', () => {
     await waitUntilSaved(page);
   });
 });
-
-test.describe('on a phone', () => {
-  test('the toolbar of a selected note keeps every action on the screen', async ({ page }) => {
-    await openCanvas(page);
-    await page.setViewportSize({ width: 360, height: 740 });
-    await page.getByRole('button', { name: 'Add note' }).click();
-    await expect(page.locator('[contenteditable="true"]')).toBeFocused();
-    await typeInNote(page, 'On a phone');
-    await page.keyboard.press('Escape');
-    const note = page.locator('[data-element-type="note"]').filter({ hasText: 'On a phone' });
-    await expect(note).toHaveAttribute('data-selected', 'true');
-
-    for (const name of ['Flat', 'Sticky', 'List', 'To front', 'To back', 'Lock', 'Delete']) {
-      await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      360,
-    );
-
-    await page.getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(note).toHaveCount(0);
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await waitUntilSaved(page);
-  });
-});

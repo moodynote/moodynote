@@ -5,7 +5,8 @@ import { DEFAULT_SWATCH_COLOR, SWATCH_MAX } from './swatches';
 
 const buttonClasses = cn(
   'rounded-full px-2.5 py-1 text-xs text-foreground-muted transition-colors hover:text-foreground',
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+  'disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+  'max-sm:size-11 max-sm:text-xl',
 );
 
 export const SwatchColors = ({
@@ -21,7 +22,12 @@ export const SwatchColors = ({
 
   return (
     <>
-      <div className="flex items-center gap-0.5 pr-1">
+      <div
+        className={cn(
+          'flex items-center gap-0.5 pr-1',
+          'max-sm:flex-1 max-sm:flex-wrap max-sm:gap-2.5 max-sm:px-1.5 max-sm:py-2',
+        )}
+      >
         {colors.map((hex, index) => (
           <CustomSwatch
             isSelected

@@ -24,9 +24,9 @@ import { usePanelPlacement } from './use-panel-placement';
 
 const IconPicker = lazy(async () => ({ default: (await import('./icon-picker')).IconPicker }));
 
-const NOTE_VARIANTS = ['flat', 'sticky', 'checklist'] as const;
+export const NOTE_VARIANTS = ['flat', 'sticky', 'checklist'] as const;
 
-const MIN_DISTRIBUTABLE_COUNT = 3;
+export const MIN_DISTRIBUTABLE_COUNT = 3;
 
 const wordButton = cn(
   'whitespace-nowrap rounded-full px-2.5 py-1 text-xs text-foreground-muted transition-colors hover:text-foreground',
@@ -523,7 +523,7 @@ export const GroupOutline = ({ box, viewport }: { box: Rect; viewport: Viewport 
   />
 );
 
-const RenameField = ({
+export const RenameField = ({
   current,
   onSubmit,
   onCancel,
@@ -548,7 +548,11 @@ const RenameField = ({
       <input
         aria-label={t('board.newTitle')}
         autoFocus
-        className="h-7 w-40 rounded-full bg-field px-3 text-xs shadow-well"
+        className={cn(
+          'h-7 w-40 rounded-full bg-field px-3 text-xs shadow-well',
+          'focus-visible:outline-2 focus-visible:outline-accent',
+          'max-sm:h-11 max-sm:min-w-0 max-sm:flex-1 max-sm:rounded-control max-sm:text-base',
+        )}
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;
@@ -557,7 +561,7 @@ const RenameField = ({
         }}
         value={title}
       />
-      <Button size="sm" type="submit" variant="secondary">
+      <Button className="max-sm:h-11" size="sm" type="submit" variant="secondary">
         {t('common.save')}
       </Button>
     </form>

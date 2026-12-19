@@ -4,6 +4,14 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 const FOCUS_CLASSES =
   'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
 
+export const MORE_GLYPH = (
+  <svg aria-hidden="true" fill="currentColor" viewBox="0 0 24 24">
+    <circle cx="5.5" cy="12" r="1.7" />
+    <circle cx="12" cy="12" r="1.7" />
+    <circle cx="18.5" cy="12" r="1.7" />
+  </svg>
+);
+
 /** What stands at the foot of a phone's board, piled up from the edge of the screen. */
 export const PhoneFoot = ({ children }: { children: ReactNode }) => (
   <div
@@ -122,7 +130,7 @@ export const SheetTile = ({
     {...props}
   >
     {glyph}
-    <span className="max-w-full truncate text-body font-medium leading-tight tracking-tight">
+    <span className="line-clamp-2 max-w-full text-center text-body font-medium leading-tight tracking-tight">
       {label}
     </span>
   </button>

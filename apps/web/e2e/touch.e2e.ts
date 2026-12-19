@@ -139,7 +139,7 @@ test.describe('a finger on the board', () => {
 
     const noteTile = await centreOf(tools.getByRole('button', { name: 'Add note' }));
     await slide(cdp, page, noteTile, { x: 200, y: 240 });
-    const note = page.locator('[data-element-type="note"]');
+    const note = page.locator('[data-element-type="note"][data-selected="true"]');
     await expect(note).toHaveCount(1);
     await expect(page.locator('[contenteditable="true"]')).toBeFocused();
     await page.keyboard.press('Escape');

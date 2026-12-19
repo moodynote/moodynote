@@ -14,21 +14,13 @@ import { useFollowStore } from '../follow-store';
 import { HistoryGlyph } from '../history-button';
 import { PresentGlyph, StopGlyph } from '../presence-bar';
 import { TrashGlyph } from '../trash-button';
-import { SheetRow, SheetSwitch, SheetTile, SheetTiles, TouchIconButton } from './foot';
+import { MORE_GLYPH, SheetRow, SheetSwitch, SheetTile, SheetTiles, TouchIconButton } from './foot';
 import { leaveSheet } from './leave-sheet';
 
 export const useBoardMenu = create<{ open: boolean; setOpen: (open: boolean) => void }>((set) => ({
   open: false,
   setOpen: (open) => set({ open }),
 }));
-
-const MORE_GLYPH = (
-  <svg aria-hidden="true" fill="currentColor" viewBox="0 0 24 24">
-    <circle cx="5.5" cy="12" r="1.7" />
-    <circle cx="12" cy="12" r="1.7" />
-    <circle cx="18.5" cy="12" r="1.7" />
-  </svg>
-);
 
 const BACK_GLYPH = (
   <Glyph>
