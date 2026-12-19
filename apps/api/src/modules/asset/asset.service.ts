@@ -131,14 +131,10 @@ export class AssetService {
       throw new UploadTooLargeError(bytes.length, MAX_FILE_BYTES);
     }
 
-    const imageType = sniffImageType(bytes);
-    const imageLimitBytes = imageLimitOf(await this.instance.getSettings());
-    if (imageType !== null && bytes.length <= imageLimitBytes) {
+    if (sniffImageType(bytes) !== null) {
       return this.upload(workspaceId, userId, bytes, { filename: query.filename });
     }
-    const mimeType: AssetMimeType = isPdf(bytes)
-      ? 'application/pdf'
-      : (imageType ?? 'application/octet-stream');
+    const mimeType: AssetMimeType = isPdf(bytes) ? 'application/pdf' : 'application/octet-stream';
 
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const existing = await this.assets.findByHash(workspaceId, sha256);

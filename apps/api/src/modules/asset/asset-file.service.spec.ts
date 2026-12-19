@@ -102,15 +102,14 @@ describe('AssetService.uploadFile', () => {
     expect(asset.originalFilename).toBe('ref.png');
   });
 
-  it('stores an image over the limit of the instance as a plain file', async () => {
+  it('holds an image sent as a file to the limit of an image', async () => {
     const image = await drawA4Page();
     const { service: assets, storage } = createService(image.length - 1);
 
-    const asset = await assets.uploadFile(WORKSPACE, USER, image, { filename: 'poster.png' });
-
-    expect(asset.mimeType).toBe('image/png');
-    expect(asset.metadata).toEqual({});
-    expect(storage.put).toHaveBeenCalledTimes(1);
+    await expect(
+      assets.uploadFile(WORKSPACE, USER, image, { filename: 'poster.png' }),
+    ).rejects.toBeInstanceOf(UploadTooLargeError);
+    expect(storage.put).not.toHaveBeenCalled();
   });
 
   it('refuses a file over the ceiling, and an empty one', async () => {
