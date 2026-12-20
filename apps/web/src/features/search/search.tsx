@@ -241,7 +241,7 @@ export const Search = ({ workspaceId }: { workspaceId: WorkspaceId | undefined }
         className={cn(
           'flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-item px-2 text-sm',
           'transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
-          'focus-visible:outline-accent',
+          'focus-visible:outline-accent max-sm:size-11 max-sm:rounded-control max-sm:[&_svg]:size-6',
           isOpen
             ? 'bg-accent/15 text-accent'
             : 'text-foreground-muted hover:bg-surface-muted hover:text-foreground',

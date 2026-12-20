@@ -204,7 +204,7 @@ test.describe("a setting's row", () => {
         settingsPatchCount += 1;
     });
     await page.goto('/admin/general');
-    const uploadLimit = page.getByLabel('Image upload limit');
+    const uploadLimit = page.getByLabel('Image upload limit', { exact: true });
     const savedUploadLimit = await uploadLimit.inputValue();
 
     // In megabytes, as the row shows them; the API counts bytes.
@@ -212,6 +212,8 @@ test.describe("a setting's row", () => {
     await uploadLimit.press('Enter');
     await expect(page.getByText('At least 1.')).toBeVisible();
     await expect(uploadLimit).toBeFocused();
+    await uploadLimit.fill('26');
+    await expect(page.getByText('At most 25.')).toBeVisible();
     await uploadLimit.fill('2.5');
     await expect(page.getByText('Check this value.')).toBeVisible();
     await uploadLimit.press('Escape');
@@ -455,7 +457,7 @@ test.describe('the settings forms', () => {
   test('a number stands in a field its own width, its unit beside it', async ({ page }) => {
     await ensureOnApp(page);
     await page.goto('/admin/history');
-    const pauseField = page.getByLabel('Version after a pause of');
+    const pauseField = page.getByLabel('Version after a pause of', { exact: true });
     await expect(pauseField).toBeVisible();
     const fieldBox = await pauseField.boundingBox();
     const unitBox = await page.getByText('minutes', { exact: true }).first().boundingBox();

@@ -177,26 +177,28 @@ test.describe('on a phone', () => {
       const readScrollWidth = () => page.evaluate(() => document.documentElement.scrollWidth);
       const barControls = [
         page.getByRole('button', { name: /^Workspace:/ }),
-        page.getByRole('button', { name: 'History' }),
         page.getByRole('button', { name: `Follow ${VIEWER.displayName}`, exact: true }),
         page.getByRole('button', { name: /^Notifications/ }),
+        page.getByRole('button', { name: 'Board menu' }),
         page.getByRole('button', { name: /^Account:/ }),
       ];
 
-      const present = page.getByRole('button', { name: 'Present', exact: true });
-      for (const control of [...barControls, present]) {
+      for (const control of barControls) {
         await expect(control).toBeInViewport({ ratio: 1 });
       }
       expect(await readScrollWidth()).toBeLessThanOrEqual(360);
 
+      await page.getByRole('button', { name: 'Board menu' }).click();
+      const present = page.getByRole('dialog').getByRole('button', { name: 'Present' });
       await present.click();
+      await expect(present).toBeHidden();
       const stop = page.getByRole('button', { name: /^Stop presenting · 1 following$/ });
       for (const control of [...barControls, stop]) {
         await expect(control).toBeInViewport({ ratio: 1 });
       }
       expect(await readScrollWidth()).toBeLessThanOrEqual(360);
       await stop.click();
-      await expect(present).toBeVisible();
+      await expect(stop).toBeHidden();
     } finally {
       await page.setViewportSize({ width: 1280, height: 720 });
       await other.browser()?.close();

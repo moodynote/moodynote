@@ -4,6 +4,23 @@ import { useCommands } from '../commands/commands';
 import { useTrashPanel } from './use-card-trash';
 import { useHistoryPanel } from './use-versions';
 
+export const HistoryGlyph = () => (
+  <svg
+    aria-hidden="true"
+    className="size-4"
+    fill="none"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={1.5}
+    viewBox="0 0 24 24"
+  >
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+    <path d="M3 3v5h5" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+
 export const HistoryButton = () => {
   const { t } = useTranslation();
   const isOpen = useHistoryPanel((state) => state.open);
@@ -40,20 +57,7 @@ export const HistoryButton = () => {
       title={t('history.title')}
       type="button"
     >
-      <svg
-        aria-hidden="true"
-        className="size-4"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.5}
-        viewBox="0 0 24 24"
-      >
-        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-        <path d="M3 3v5h5" />
-        <path d="M12 7v5l3 2" />
-      </svg>
+      <HistoryGlyph />
       <span className="max-md:hidden">{t('history.title')}</span>
     </button>
   );

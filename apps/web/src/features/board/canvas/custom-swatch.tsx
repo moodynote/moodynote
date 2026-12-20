@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { hexToHsv, hsvToHex, type Hsv } from './color-math';
 import { loadRecentColors, rememberColor } from './recent-colors';
+import { SwatchDot } from './swatch-dot';
 
 const WHEEL = 'conic-gradient(#e5484d, #f5a524, #46a758, #00a2c7, #3e63dd, #ab4aba, #e5484d)';
 
@@ -61,10 +62,15 @@ const ColorPicker = ({
   });
 
   return (
-    <div className={cn('flex w-48 flex-col gap-2 rounded-panel bg-surface p-2', 'shadow-floating')}>
+    <div
+      className={cn(
+        'flex w-48 flex-col gap-2 rounded-panel bg-surface p-2 shadow-floating',
+        'max-sm:w-72 max-sm:gap-3 max-sm:p-3',
+      )}
+    >
       <div
         // Pointer only: the hex field below is the keyboard's way in.
-        className="relative h-28 w-full cursor-crosshair touch-none rounded-tile border border-border"
+        className="relative h-28 w-full cursor-crosshair touch-none rounded-tile border border-border max-sm:h-40"
         data-colour-square
         style={{
           background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))`,
@@ -75,7 +81,7 @@ const ColorPicker = ({
         })}
       >
         <span
-          className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-resting"
+          className="pointer-events-none absolute size-3 max-sm:size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-resting"
           style={{
             background: hsvToHex(hsv),
             left: `${hsv.s * 100}%`,
@@ -85,21 +91,21 @@ const ColorPicker = ({
       </div>
 
       <div
-        className="relative h-3 w-full cursor-ew-resize touch-none rounded-full"
+        className="relative h-3 w-full cursor-ew-resize touch-none rounded-full max-sm:h-7"
         style={{ background: HUES }}
         {...dragHandlers((event) => {
           apply({ ...hsv, h: Math.min(359.9, ratioWithin(event).x * 360) });
         })}
       >
         <span
-          className="pointer-events-none absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-resting"
+          className="pointer-events-none absolute top-1/2 size-4 max-sm:size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-resting"
           style={{ background: `hsl(${hsv.h} 100% 50%)`, left: `${(hsv.h / 360) * 100}%` }}
         />
       </div>
 
       <input
         aria-label={t('color.hex')}
-        className="h-7 w-full rounded-tile bg-field px-2 text-xs tabular-nums shadow-well"
+        className="h-7 w-full rounded-tile bg-field px-2 text-xs tabular-nums shadow-well max-sm:h-11 max-sm:px-3 max-sm:text-base"
         onChange={(event) => {
           const value = event.target.value;
           setHexField(value);
@@ -114,15 +120,11 @@ const ColorPicker = ({
       />
 
       {recents.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 max-sm:gap-2.5">
           {recents.map((hex) => (
-            <button
+            <SwatchDot
               aria-label={hex}
               aria-pressed={hex === hexField}
-              className={cn(
-                'size-5 rounded-full border transition-transform hover:scale-110',
-                hex === hexField ? 'border-foreground' : 'border-border',
-              )}
               key={hex}
               onClick={() => {
                 const parsed = hexToHsv(hex);
@@ -132,9 +134,9 @@ const ColorPicker = ({
                   onPick(hex);
                 }
               }}
+              selected={hex === hexField}
               style={{ background: paint(hex) }}
               title={hex}
-              type="button"
             />
           ))}
         </div>
@@ -154,7 +156,7 @@ export const CustomSwatch = ({
   current: string;
   isSelected: boolean;
   paint: (hex: string) => string;
-  swatchStyle?: CSSProperties;
+  swatchStyle?: CSSProperties | undefined;
   openDown?: boolean;
   onPick: (hex: string) => void;
 }) => {
@@ -224,18 +226,13 @@ export const CustomSwatch = ({
 
   return (
     <span className="relative" ref={wrapperRef}>
-      <button
+      <SwatchDot
         aria-expanded={open}
         aria-label={t('color.custom')}
-        className={cn(
-          'block size-5 rounded-full border transition-transform hover:scale-110',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-          isSelected ? 'border-foreground' : 'border-border',
-        )}
         onClick={() => (open ? close() : setOpen(true))}
+        selected={isSelected}
         style={isSelected ? { background: paint(current), ...swatchStyle } : { background: WHEEL }}
         title={t('color.custom')}
-        type="button"
       />
       {open && (
         <div

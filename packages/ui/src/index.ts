@@ -4,6 +4,7 @@ export * from './components/menu.js';
 export * from './components/presence.js';
 export * from './components/checkbox.js';
 export * from './components/select.js';
+export * from './components/sheet.js';
 export * from './components/text-field.js';
 export * from './lib/cn.js';
 export * from './tokens.js';

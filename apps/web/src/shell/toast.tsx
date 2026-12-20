@@ -9,7 +9,7 @@ export type Toast = {
 };
 
 const SHOWN_MS = 2600;
-const SHOWN_WITH_ACTION_MS = 8000;
+const SHOWN_LONGER_MS = 8000;
 
 const useToasts = create<{ toast: (Toast & { id: number }) | null; hide: () => void }>((set) => ({
   toast: null,
@@ -29,17 +29,15 @@ export const ToastHost = () => {
 
   useEffect(() => {
     if (toast === null) return undefined;
-    const timer = window.setTimeout(
-      hide,
-      toast.action === undefined ? SHOWN_MS : SHOWN_WITH_ACTION_MS,
-    );
+    const needsLonger = toast.failed === true || toast.action !== undefined;
+    const timer = window.setTimeout(hide, needsLonger ? SHOWN_LONGER_MS : SHOWN_MS);
     return () => window.clearTimeout(timer);
   }, [toast, hide]);
 
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-28 z-[var(--z-popover)] flex justify-center px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-28 max-sm:bottom-40 z-[var(--z-popover)] flex justify-center px-4"
       role="status"
     >
       {toast !== null && (

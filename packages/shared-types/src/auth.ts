@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_IMAGE_BYTES } from './asset.js';
 import { paletteNameSchema } from './palette.js';
 import { isoDateTimeSchema, userIdSchema } from './primitives.js';
 import { globalRoleSchema } from './roles.js';
@@ -121,5 +122,6 @@ export const authCapabilitiesSchema = z.object({
   oidcEnabled: z.boolean(),
   oidcProviderName: z.string().nullable(),
   requiresBootstrap: z.boolean(),
+  imageLimitBytes: z.number().int().positive().default(MAX_IMAGE_BYTES),
 });
 export type AuthCapabilities = z.infer<typeof authCapabilitiesSchema>;

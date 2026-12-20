@@ -16,7 +16,8 @@ import { useFollowStore } from '../features/board/follow-store';
 import { HistoryButton } from '../features/board/history-button';
 import { TrashButton } from '../features/board/trash-button';
 import { BoardExportButton } from '../features/export/export-menu';
-import { ShareButton } from '../features/share/share-panel';
+import { ShareButton, SharePanel } from '../features/share/share-panel';
+import { BoardMenuButton } from '../features/board/phone/board-menu';
 import { PresenceFaces, PresentButton } from '../features/board/presence-bar';
 import { FavoriteStar } from '../features/workspace/favorite-star';
 import { WorkspaceSwitcher } from '../features/workspace/workspace-switcher';
@@ -62,15 +63,19 @@ export const AppShell = () => {
     <div className="flex h-full min-h-0 flex-col">
       <header
         className={cn(
-          'sticky top-0 z-[var(--z-chrome)] flex h-14 shrink-0 items-center gap-1 border-b border-border',
-          'bg-bar px-2 sm:gap-3 sm:px-3',
+          'sticky top-0 z-[var(--z-chrome)] flex h-14 shrink-0 items-center border-b border-border bg-bar',
+          'px-2 max-sm:h-15 sm:gap-3 sm:px-3',
         )}
       >
         <div className={cn(BAR_GROUP_CLASSES, 'min-w-0')}>
           <WorkspaceSwitcher currentWorkspaceId={workspaceId} />
           <Path boardId={shownBoardId} workspaceId={workspaceId} />
           {shownBoardId !== undefined && workspaceId !== undefined && (
-            <FavoriteStar boardId={shownBoardId} workspaceId={workspaceId} />
+            <FavoriteStar
+              boardId={shownBoardId}
+              className="max-sm:hidden"
+              workspaceId={workspaceId}
+            />
           )}
         </div>
         {shownBoardId !== undefined && <BoardStatus />}
@@ -80,19 +85,24 @@ export const AppShell = () => {
         </div>
         {shownBoardId !== undefined && (
           <div className={cn(BAR_GROUP_CLASSES, 'shrink-0')}>
-            <HistoryButton />
-            {workspaceId !== undefined && <TrashButton workspaceId={workspaceId} />}
-            <BoardExportButton />
-            {workspaceId !== undefined && (
-              <ShareButton boardId={shownBoardId} workspaceId={workspaceId} />
-            )}
+            {/* Hidden on a phone, not left out: their commands stay, and its menu runs them. */}
+            <div className="contents max-sm:hidden">
+              <HistoryButton />
+              {workspaceId !== undefined && <TrashButton workspaceId={workspaceId} />}
+              <BoardExportButton />
+              {workspaceId !== undefined && <ShareButton workspaceId={workspaceId} />}
+            </div>
             <PresentButton />
           </div>
         )}
         {shownBoardId !== undefined && <PresenceFaces />}
         <NotificationBell />
+        {shownBoardId !== undefined && <BoardMenuButton className="sm:hidden" />}
         <AccountMenu />
       </header>
+      {shownBoardId !== undefined && workspaceId !== undefined && (
+        <SharePanel boardId={shownBoardId} workspaceId={workspaceId} />
+      )}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto" ref={screenRef}>
         <RouteErrorBoundary key={location.pathname}>
@@ -138,7 +148,7 @@ const CRUMB_LINK_CLASSES = cn(
   'max-w-52 truncate rounded-item px-1.5 py-1 text-foreground-muted transition-colors',
   'hover:bg-surface-muted hover:text-foreground',
 );
-const CRUMB_TITLE_CLASSES = 'truncate px-1.5 font-display text-base';
+const CRUMB_TITLE_CLASSES = 'truncate px-1.5 font-display text-base max-sm:text-xl';
 
 const Path = ({
   boardId,
@@ -267,7 +277,7 @@ const BoardStatus = () => {
   const isSaveStateShown = !isReadOnly && !(hasFailed && !isSaving);
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5 px-1 text-xs text-foreground-muted">
+    <div className="flex shrink-0 items-center gap-1.5 px-1 text-xs text-foreground-muted max-sm:text-sm">
       <span aria-live="polite" className="flex items-center empty:hidden">
         {isReadOnly ? (
           <span title={t('board.viewOnlyHint')}>{t('board.viewOnly')}</span>
@@ -289,7 +299,7 @@ const BoardStatus = () => {
           <span
             aria-hidden
             className={cn(
-              'size-1.5 shrink-0 rounded-full transition-colors',
+              'size-1.5 shrink-0 rounded-full transition-colors max-sm:size-2',
               isSaving ? 'bg-foreground-muted' : 'bg-accent',
             )}
           />
@@ -315,11 +325,11 @@ const AccountMenu = () => {
         trigger={
           <MenuTriggerButton
             aria-label={t('account.menuLabel', { name: user?.displayName ?? '' })}
-            className="rounded-full p-1"
+            className="rounded-full p-1 max-sm:size-11 max-sm:justify-center"
             title={user?.displayName ?? undefined}
           >
             <Avatar
-              className="size-7 text-xs"
+              className="size-7 text-xs max-sm:size-8 max-sm:text-sm"
               name={user?.displayName ?? '?'}
               url={user?.avatarUrl ?? null}
             />

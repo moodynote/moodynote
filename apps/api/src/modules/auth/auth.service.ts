@@ -25,6 +25,7 @@ import {
   UserNotFoundError,
 } from '../../common/errors/app-error';
 import { AvatarService } from '../asset/avatar.service';
+import { imageLimitOf } from '../instance/image-limit';
 import { InstanceRepository } from '../instance/instance.repository';
 import { acceptedMetadata, hashInviteToken } from '../invite/invite-link';
 import { InviteRepository, type InviteWithSender } from '../invite/invite.repository';
@@ -62,6 +63,7 @@ export class AuthService {
       oidcEnabled: settings.oidcEnabled && settings.oidcConfig !== null,
       oidcProviderName: settings.oidcConfig?.providerName ?? null,
       requiresBootstrap: userCount === 0,
+      imageLimitBytes: imageLimitOf(settings),
     };
   }
 

@@ -569,6 +569,71 @@ test.describe('the canvas', () => {
   });
 
   // The first page of a PDF needs poppler in the API.
+  test('a file that cannot be uploaded says so', async ({ page }) => {
+    await page.route('**/api/auth/capabilities', async (route) => {
+      const answer = await route.fetch();
+      const capabilities = (await answer.json()) as Record<string, unknown>;
+      await route.fulfill({ json: { ...capabilities, imageLimitBytes: 5 * 1024 * 1024 } });
+    });
+    await openCanvas(page);
+    const cards = page.locator('[data-element-id]');
+    const choose = async (
+      button: string,
+      file: { name: string; mimeType: string; buffer: Buffer },
+    ) => {
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: button }).click();
+      await (await chooser).setFiles(file);
+    };
+
+    const tooLarge = page.getByText('Too large: 5 MB at most');
+    const emptyFile = page.getByText('Empty file');
+    const poster = {
+      name: 'poster.png',
+      mimeType: 'image/png',
+      buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+    };
+    const nothing = { name: 'brief.txt', mimeType: 'text/plain', buffer: Buffer.alloc(0) };
+
+    await choose('Add image', poster);
+    await expect(tooLarge).toBeVisible();
+    await choose('Add file', nothing);
+    await expect(emptyFile).toBeVisible();
+
+    await choose('Add file', poster);
+    await expect(tooLarge).toBeVisible();
+    await choose('Add file', nothing);
+    await expect(emptyFile).toBeVisible();
+
+    await page.locator('.canvas-surface').evaluate((surface) => {
+      const transfer = new DataTransfer();
+      const bytes = new Uint8Array(5 * 1024 * 1024 + 1);
+      transfer.items.add(new File([bytes], 'poster.png', { type: 'image/png' }));
+      surface.dispatchEvent(
+        new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
+    });
+    await expect(tooLarge).toBeVisible();
+    await expect(cards).toHaveCount(0);
+
+    await choose('Add image', {
+      name: 'brief.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Three fires, one tent'),
+    });
+    await expect(page.getByText('That file is not an image this instance accepts.')).toBeVisible();
+    await expect(cards).toHaveCount(0);
+
+    await page.route('**/api/assets/files*', (route) => route.abort('internetdisconnected'));
+    await choose('Add file', {
+      name: 'brief.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Three fires, one tent'),
+    });
+    await expect(page.getByText('Upload failed')).toBeVisible();
+    await expect(cards).toHaveCount(0);
+  });
+
   test('a file is a card that downloads, and a PDF shows its first page and opens in a tab', async ({
     page,
   }) => {
@@ -1953,31 +2018,6 @@ test.describe('the canvas', () => {
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('Delete');
     await expect(page.locator('[data-element-id]')).toHaveCount(0);
-    await waitUntilSaved(page);
-  });
-});
-
-test.describe('on a phone', () => {
-  test('the toolbar of a selected note keeps every action on the screen', async ({ page }) => {
-    await openCanvas(page);
-    await page.setViewportSize({ width: 360, height: 740 });
-    await page.getByRole('button', { name: 'Add note' }).click();
-    await expect(page.locator('[contenteditable="true"]')).toBeFocused();
-    await typeInNote(page, 'On a phone');
-    await page.keyboard.press('Escape');
-    const note = page.locator('[data-element-type="note"]').filter({ hasText: 'On a phone' });
-    await expect(note).toHaveAttribute('data-selected', 'true');
-
-    for (const name of ['Flat', 'Sticky', 'List', 'To front', 'To back', 'Lock', 'Delete']) {
-      await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      360,
-    );
-
-    await page.getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(note).toHaveCount(0);
-    await page.setViewportSize({ width: 1280, height: 720 });
     await waitUntilSaved(page);
   });
 });

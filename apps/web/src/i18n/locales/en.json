@@ -206,6 +206,13 @@
     "star": "Add to favourites",
     "unstar": "Remove from favourites"
   },
+  "foot": {
+    "color": "Colour",
+    "colors": "Colours",
+    "style": "Style",
+    "align": "Align",
+    "more": "More"
+  },
   "tile": {
     "note": "Note",
     "board": "Board",
@@ -214,7 +221,8 @@
     "image": "Image",
     "file": "File",
     "swatch": "Swatch",
-    "shortcut": "{{name}} · {{key}}"
+    "shortcut": "{{name}} · {{key}}",
+    "done": "Done"
   },
   "board": {
     "title": "Boards",
@@ -229,6 +237,8 @@
     "zoomOut": "Zoom out",
     "zoomReset": "Back to 100%",
     "zoomFit": "Zoom to fit",
+    "zoom": "Zoom",
+    "menu": "Board menu",
     "viewSettings": "Grid",
     "dotGrid": "Dot grid",
     "snapToGrid": "Snap to grid",
@@ -414,6 +424,11 @@
     "unavailable": "This image could not be loaded.",
     "uploading": "Uploading…",
     "interrupted": "This upload did not finish."
+  },
+  "upload": {
+    "failed": "Upload failed",
+    "tooLarge": "Too large: {{limit}} at most",
+    "empty": "Empty file"
   },
   "icon": {
     "choose": "Icon",
@@ -830,7 +845,10 @@
     "resend": "Resend",
     "revoke": "Revoke",
     "days": "days",
-    "megabytes": "MB"
+    "megabytes": "MB",
+    "default": "Default: {{value}} {{unit}}",
+    "reset": "Reset",
+    "resetSetting": "Reset {{name}}"
   },
   "adminHistory": {
     "title": "History",

@@ -1,5 +1,10 @@
+import { MAX_IMAGE_BYTES } from '@moodynote/shared-types';
 import sharp from 'sharp';
-import { LinkUnreachableError, UploadTypeNotAllowedError } from '../../common/errors/app-error';
+import {
+  LinkUnreachableError,
+  UploadTooLargeError,
+  UploadTypeNotAllowedError,
+} from '../../common/errors/app-error';
 import { fetchResource } from '../../common/outbound/outbound-fetch';
 import { AssetService } from './asset.service';
 
@@ -15,14 +20,22 @@ const png = (): Promise<Buffer> =>
     .png()
     .toBuffer();
 
-const createService = () => {
+const instanceWithLimit = (imageBytes: number) => ({
+  getSettings: jest.fn().mockResolvedValue({ uploadLimits: { imageBytes } }),
+});
+
+const createService = (imageLimitBytes = MAX_IMAGE_BYTES) => {
   const assets = {
     findByHash: jest.fn().mockResolvedValue(null),
     insert: jest.fn((row: Record<string, unknown>) => ({ ...row, createdAt: new Date() })),
   };
   const storage = { put: jest.fn().mockResolvedValue(undefined) };
 
-  return { service: new AssetService(assets as never, storage as never), storage };
+  const instance = instanceWithLimit(imageLimitBytes);
+  return {
+    service: new AssetService(assets as never, storage as never, instance as never),
+    storage,
+  };
 };
 
 const mockFetchResponse = async (url: string, body?: Buffer) => {
@@ -33,6 +46,29 @@ const mockFetchResponse = async (url: string, body?: Buffer) => {
     isComplete: true,
   });
 };
+
+describe('AssetService.upload', () => {
+  it('refuses an image over the limit of the instance, and names the limit', async () => {
+    const image = await png();
+    const { service: assets, storage } = createService(image.length - 1);
+
+    const refusal = await assets
+      .upload(WORKSPACE, USER, image, {})
+      .catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(UploadTooLargeError);
+    expect(refusal).toMatchObject({ details: { limitBytes: image.length - 1 } });
+    expect(storage.put).not.toHaveBeenCalled();
+  });
+
+  it('never takes more than the largest image it can read, whatever was saved', async () => {
+    const { service: assets } = createService(MAX_IMAGE_BYTES * 4);
+
+    await expect(
+      assets.upload(WORKSPACE, USER, Buffer.alloc(MAX_IMAGE_BYTES + 1), {}),
+    ).rejects.toBeInstanceOf(UploadTooLargeError);
+  });
+});
 
 describe('AssetService.importFromUrl', () => {
   beforeEach(() => fetchResourceMock.mockReset());

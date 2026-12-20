@@ -7,6 +7,7 @@ import {
   overlaps,
   panelPlacement,
   sidePanelPlacement,
+  cascadeOffset,
   placementFor,
   panToReveal,
   toBoardPoint,
@@ -81,6 +82,27 @@ describe('placementFor', () => {
 
   it('places nothing when the release was outside the canvas', () => {
     expect(placementFor(BOUNDS, { x: 0, y: 0, scale: 1 }, SIZE, { x: 60, y: 5 })).toBeNull();
+  });
+});
+
+describe('cascadeOffset', () => {
+  const phone: Bounds = { left: 0, top: 60, width: 390, height: 640 };
+  const offsets = (count: number, bounds: Bounds, scale: number, size = SIZE) =>
+    Array.from({ length: count }, (_, placed) =>
+      cascadeOffset(placed, 24, bounds, { x: 0, y: 0, scale }, size),
+    );
+
+  it('starts again from the middle before a card leaves the view', () => {
+    expect(offsets(6, phone, 1)).toEqual([0, 24, 48, 72, 0, 24]);
+  });
+
+  it('goes further where there is more room', () => {
+    expect(Math.max(...offsets(40, BOUNDS, 1))).toBe(312);
+    expect(Math.max(...offsets(60, phone, 0.5))).toBe(264);
+  });
+
+  it('still moves a card larger than the view', () => {
+    expect(offsets(5, phone, 1, { width: 640, height: 420 })).toEqual([0, 24, 48, 72, 0]);
   });
 });
 

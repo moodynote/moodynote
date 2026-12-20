@@ -7,6 +7,7 @@ import {
   restoreElements,
   setViewSettings,
   snapshotElements,
+  type BoardViewSettings,
 } from '@moodynote/board-doc';
 import {
   hasWorkspaceRole,
@@ -52,7 +53,6 @@ import {
   placeContainer,
 } from './canvas/containers';
 import { alignedTo, distributedAlong, type Placement } from './canvas/arrange';
-import { ArrowSettings } from './canvas/arrow-settings';
 import { AnchorDot } from './canvas/arrow-view';
 import {
   ARROW_END_KEYS,
@@ -78,8 +78,12 @@ import {
   type ArrowStyle,
 } from './canvas/arrows';
 import { heldClipping, holdClipping } from './canvas/clipboard';
-import { CanvasTools, ToolSettings } from './canvas/canvas-tools';
-import { StickerSettings } from './canvas/sticker-settings';
+import { CanvasTools } from './canvas/canvas-tools';
+import { Toolbar, type ToolbarProps } from './canvas/toolbar';
+import { BoardMenu } from './phone/board-menu';
+import { CardFoot, CommentFoot, GroupFoot } from './phone/card-foot';
+import { PhoneFoot } from './phone/foot';
+import { PhoneReaderTools, PhoneTools } from './phone/phone-tools';
 import { Minimap } from './canvas/minimap';
 import { VideoOverlay } from './canvas/video-view';
 import {
@@ -172,6 +176,7 @@ import {
   GRID_SPACING,
   gridPlacements,
   isOverCanvas,
+  cascadeOffset,
   placementFor,
   snappedToGrid,
   toBoardPoint,
@@ -211,23 +216,18 @@ import {
   GroupOutline,
   GroupToolbar,
   SelectionToolbar,
+  type CardActions,
+  type GroupActions,
 } from './canvas/selection-toolbar';
 import { CONTAINER_SIZE, FILE_SIZE, VIDEO_SIZE, type Size } from './canvas/sizing';
 import { strokeOpacity, type Stroke, type StrokeTool } from './canvas/stroke';
 import { useArrowDraft } from './canvas/use-arrow-draft';
 import { ALIGN_REACH_PX, alignedToNeighbours, type Guide } from './canvas/alignment';
 import { DraftPlacement, type Draft } from './canvas/draft-placement';
-import {
-  HISTORY_GLYPH,
-  PLACE_GLYPH,
-  PLACE_KEYS,
-  PLACE_NAME,
-  TOOL_KEYS,
-  Tile,
-  type PlacedCard,
-} from './canvas/tool-tile';
+import { PLACE_KEYS, PLACE_NAME, TOOL_KEYS, type PlacedCard } from './canvas/tool-tile';
 import { useBoardStatus } from '../../shell/board-status-store';
-import { useDragToPlace, type PlacementHandlers } from './canvas/use-drag-to-place';
+import { useIsPhone } from '../../shell/use-is-phone';
+import { useDragToPlace } from './canvas/use-drag-to-place';
 import { useDrawing } from './canvas/use-drawing';
 import { useLaser } from './canvas/use-laser';
 import { useElementRevisions } from './canvas/use-element-revisions';
@@ -273,17 +273,22 @@ import { savePicture, useBoardExport } from '../export/export-menu';
 import { useSaveTemplate } from '../templates/use-templates';
 import { showToast } from '../../shell/toast';
 import { useCommands, type Command } from '../commands/commands';
-import { KEYS, isApple, keysText } from '../commands/keys';
+import { KEYS } from '../commands/keys';
 import { exportRegion, frameContents } from '../export/region';
 import { drawBoard } from '../export/snapshot';
 import { useBoardPictures } from '../export/use-board-pictures';
 import type { ExportFormat } from '../export/save';
 import {
   IMAGE_ACCEPT,
-  isUploadableImage,
+  isImageFile,
   looksLikeImageUrl,
   readDimensions,
+  uploadFailure,
+  uploadLimitBytes,
+  uploadRefusal,
+  useImageLimitBytes,
   useUpload,
+  type UploadKind,
 } from './use-upload';
 
 const ARRIVAL_GAP = 16;
@@ -298,10 +303,15 @@ const ARROW_BOX_SETTLE_DELAY_MS = 400;
 // A screen point, a corner already in board coordinates, or null for the middle of the view.
 type Landing = Point | { corner: Point } | null;
 
-type Arrival = { as: 'image' | 'video' | 'file'; file: File };
+type Arrival = { as: UploadKind; file: File };
 
 const arrivalByType = (file: File): Arrival => ({
-  as: isUploadableImage(file) ? 'image' : isVideoFile(file) ? 'video' : 'file',
+  as: isImageFile(file) ? 'image' : isVideoFile(file) ? 'video' : 'file',
+  file,
+});
+
+const pictureArrival = (file: File): Arrival => ({
+  as: isVideoFile(file) ? 'video' : 'image',
   file,
 });
 
@@ -312,6 +322,8 @@ const ARRIVAL_SIZE: Record<Arrival['as'], Size> = {
 };
 
 const HANDLE_REACH_PX = 10;
+
+const ZOOM_STEP = 1.25;
 
 const assetDimensions = (asset: Asset): { width: number; height: number } | null =>
   asset.metadata.width != null && asset.metadata.height != null
@@ -326,6 +338,7 @@ export const BoardCanvasScreen = () => {
   const boardId = params.boardId as BoardId | undefined;
   useMarkOpened(boardId);
 
+  const isPhone = useIsPhone();
   const surface = useRef<HTMLDivElement>(null);
   const imagePicker = useRef<HTMLInputElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
@@ -387,6 +400,7 @@ export const BoardCanvasScreen = () => {
     endStep,
   } = useBoardDoc(boardId);
   const upload = useUpload();
+  const imageLimitBytes = useImageLimitBytes();
   const linkPreview = useLinkPreview();
   const comments = useComments(boardId);
   const commentActions = useCommentActions(boardId);
@@ -447,6 +461,7 @@ export const BoardCanvasScreen = () => {
   const [tool, setTool] = useState<CanvasTool>('select');
   const [stampPad, setStampPad] = useState(loadStampPad);
   const stampPanel = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
   const nextStampId = useRef(newElementId());
   const [watchedVideoId, setWatchedVideoId] = useState<ElementId | null>(null);
   const [ink, setInk] = useState<Record<StrokeTool | 'shape', { color: string; size: number }>>({
@@ -459,7 +474,9 @@ export const BoardCanvasScreen = () => {
   const [editingElementId, setEditingElementId] = useState<ElementId | null>(null);
   const user = useSession((state) => state.user);
   const workspaces = useWorkspaces();
-  const role = workspaces.data?.find((workspace) => workspace.id === workspaceId)?.role ?? null;
+  const workspace = workspaces.data?.find((entry) => entry.id === workspaceId);
+  const role = workspace?.role ?? null;
+  const isRootBoard = workspace?.rootBoardId === boardId;
   const [versionPreview, setVersionPreview] = useState<{
     version: BoardVersion;
     doc: Y.Doc;
@@ -765,8 +782,7 @@ export const BoardCanvasScreen = () => {
         setSelection([]);
         setEditingElementId(null);
         useFollowStore.getState().set({ follow: NOT_FOLLOWING });
-        if (window.matchMedia('(max-width: 639px)').matches)
-          useHistoryPanel.getState().setOpen(false);
+        if (isPhone) useHistoryPanel.getState().setOpen(false);
       })
       .catch(() => undefined);
   };
@@ -916,7 +932,8 @@ export const BoardCanvasScreen = () => {
     if (drop !== null && 'corner' in drop) return drop.corner;
 
     const rect = surfaceBounds();
-    const corner = rect === null ? null : placementFor(rect, viewport, { width, height }, drop);
+    if (rect === null) return null;
+    const corner = placementFor(rect, viewport, { width, height }, drop);
     if (corner === null) return null;
     if (drop !== null) return snapPoint(corner);
 
@@ -930,7 +947,8 @@ export const BoardCanvasScreen = () => {
       state.viewport = { ...viewport };
     }
 
-    const offset = state.count * DUPLICATE_OFFSET;
+    const size = { width, height };
+    const offset = cascadeOffset(state.count, DUPLICATE_OFFSET, rect, viewport, size);
     state.count += 1;
     return snapPoint({ x: corner.x + offset, y: corner.y + offset });
   };
@@ -1498,12 +1516,19 @@ export const BoardCanvasScreen = () => {
   };
 
   const placeArrivals = async (arrivals: readonly Arrival[], drop: Landing) => {
+    const refusals = arrivals.map(({ as, file }) =>
+      uploadRefusal(file, uploadLimitBytes(as, file, imageLimitBytes), t),
+    );
+    const refusal = refusals.find((text) => text !== null);
+    if (refusal !== undefined) showToast({ text: refusal, failed: true });
+    const accepted = arrivals.filter((_, index) => refusals[index] === null);
+
     const targetDoc = doc;
-    const firstArrival = arrivals[0];
+    const firstArrival = accepted[0];
     if (targetDoc === null || workspaceId === undefined || firstArrival === undefined) return;
 
     const measuredArrivals = await Promise.all(
-      arrivals.map(async ({ as, file }) => ({
+      accepted.map(async ({ as, file }) => ({
         as,
         file,
         natural: as === 'image' ? await readDimensions(file) : null,
@@ -1555,12 +1580,16 @@ export const BoardCanvasScreen = () => {
         for (const { id, as, file, natural } of placedArrivals) {
           if (as !== kind) continue;
 
-          const asset = await sendByKind[kind](workspaceId, file);
-          if (asset === null) removeElement(targetDoc, id, 'upload');
-          else if (kind === 'image') {
-            attachImage(targetDoc, id, asset.id, natural ?? assetDimensions(asset));
-          } else if (kind === 'video') attachVideoUpload(targetDoc, id, asset.id);
-          else attachFile(targetDoc, id, asset.id);
+          try {
+            const asset = await sendByKind[kind](workspaceId, file);
+            if (kind === 'image') {
+              attachImage(targetDoc, id, asset.id, natural ?? assetDimensions(asset));
+            } else if (kind === 'video') attachVideoUpload(targetDoc, id, asset.id);
+            else attachFile(targetDoc, id, asset.id);
+          } catch (error: unknown) {
+            removeElement(targetDoc, id, 'upload');
+            showToast({ text: uploadFailure(error, t), failed: true });
+          }
 
           setFillingElementIds((current) => {
             const remaining = new Set(current);
@@ -1572,10 +1601,10 @@ export const BoardCanvasScreen = () => {
     );
   };
 
-  const noteDrag = useDragToPlace(createNote);
-  const boardDrag = useDragToPlace(startBoard);
-  const linkDrag = useDragToPlace(startLink);
-  const frameDrag = useDragToPlace(createFrame);
+  const noteDrag = useDragToPlace(createNote, toolbar);
+  const boardDrag = useDragToPlace(startBoard, toolbar);
+  const linkDrag = useDragToPlace(startLink, toolbar);
+  const frameDrag = useDragToPlace(createFrame, toolbar);
 
   const createSwatch = (drop: Point | null) => {
     const size = swatchLayout(1);
@@ -1587,7 +1616,7 @@ export const BoardCanvasScreen = () => {
     setSelection([id]);
     setEditingElementId(null);
   };
-  const swatchDrag = useDragToPlace(createSwatch);
+  const swatchDrag = useDragToPlace(createSwatch, toolbar);
   const stampDrag = useDragToPlace((drop) => placeStamp(stampPad.held, drop));
 
   const chooseFileFor = (kind: FileChoiceKind) => (drop: Point | null) => {
@@ -1598,8 +1627,18 @@ export const BoardCanvasScreen = () => {
     setUnchosenPlacement(at === null ? null : { kind, at });
     (kind === 'image' ? imagePicker : filePicker).current?.click();
   };
-  const imageDrag = useDragToPlace(chooseFileFor('image'));
-  const fileDrag = useDragToPlace(chooseFileFor('file'));
+  const imageDrag = useDragToPlace(chooseFileFor('image'), toolbar);
+  const fileDrag = useDragToPlace(chooseFileFor('file'), toolbar);
+
+  const placements = {
+    note: noteDrag,
+    board: boardDrag,
+    link: linkDrag,
+    frame: frameDrag,
+    image: imageDrag,
+    file: fileDrag,
+    swatch: swatchDrag,
+  };
 
   const takeLanding = (kind: FileChoiceKind): Landing => {
     const landing = unchosenPlacement?.kind === kind ? { corner: unchosenPlacement.at } : null;
@@ -1834,8 +1873,8 @@ export const BoardCanvasScreen = () => {
 
   const keyActions = {
     zoom: (which: ZoomAction) => {
-      if (which === 'in') zoomBy(1.25);
-      else if (which === 'out') zoomBy(1 / 1.25);
+      if (which === 'in') zoomBy(ZOOM_STEP);
+      else if (which === 'out') zoomBy(1 / ZOOM_STEP);
       else if (which === 'reset') zoomTo(1);
       else zoomToFit(boundsOf(elements));
     },
@@ -1972,6 +2011,187 @@ export const BoardCanvasScreen = () => {
       />
     );
   }
+
+  const toolbarProps: ToolbarProps = {
+    arrowStyle,
+    canRedo,
+    canUndo,
+    ink: toolInk,
+    onArrowStyle: (patch) => setArrowStyle((current) => ({ ...current, ...patch })),
+    onColor: (hex) => {
+      if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], color: hex } });
+    },
+    onRedo: redo,
+    onSize: (size) => {
+      if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], size } });
+    },
+    onStamp: (held) => placeStamp(held, null),
+    onStampPad: (pad) => {
+      setStampPad(pad);
+      saveStampPad(pad);
+    },
+    onTool: chooseTool,
+    onUndo: undo,
+    pendingUploadCount: upload.pendingCount,
+    placements,
+    stampDrag: stampDrag.handlers,
+    stampPad,
+    stampPanel,
+    tool,
+  };
+  const cardActions: CardActions | null =
+    doc === null || selectedElement === null || selectedInAnotherHand || readOnly
+      ? null
+      : {
+          arrow: readArrow(selectedElement),
+          isBoardGone: isSelectedBoardGone,
+          boardFace: selectedBoardId === null ? null : (boardFaces?.get(selectedBoardId) ?? null),
+          boardTitle: selectedBoardId === null ? null : (boardTitles?.get(selectedBoardId) ?? null),
+          element: selectedElement,
+          // Writes check held at the press: the toolbar lingers after another hand takes the card.
+          onArrowStyle: (id, patch) => {
+            if (!held.has(id)) restyleArrow(doc, id, patch);
+          },
+          onExtract:
+            selectedElement.type === 'image' && elementAssetId(selectedElement) !== null
+              ? () => void extractColors(selectedElement)
+              : undefined,
+          onExport:
+            selectedElement.type === 'frame'
+              ? (format) => exportFrame(selectedElement, format)
+              : undefined,
+          onTemplate:
+            selectedElement.type === 'frame' && canEdit
+              ? () => keepAsTemplate.current(selectedElement)
+              : undefined,
+          tags:
+            selectedElement.type === 'arrow'
+              ? null
+              : selectedElement.type === 'container'
+                ? isSelectedBoardGone || selectedBoardId === null
+                  ? null
+                  : (boards.data?.find((entry) => entry.id === selectedBoardId)?.tags ?? [])
+                : selectedElement.tags,
+          tagSuggestions: workspaceTags.data ?? [],
+          onTags: (tags) => {
+            if (selectedElement.type === 'container') {
+              if (selectedBoardId !== null) {
+                setBoardTags.mutate({ boardId: selectedBoardId, tags });
+              }
+              return;
+            }
+            if (held.has(selectedElement.id)) return;
+            endStep();
+            updateElement(doc, selectedElement.id, { tags });
+          },
+          onSwatch: (id, colors) => {
+            const swatch = elements.find((element) => element.id === id);
+            if (swatch !== undefined && !held.has(id)) setSwatchColors(doc, swatch, colors);
+          },
+          onColor: (id, hex) => {
+            if (!held.has(id)) setElementData(doc, id, { color: hex });
+          },
+          onDelete: (id) => {
+            if (held.has(id)) return;
+            doc.transact(() => {
+              for (const going of removalFor([id])) removeElement(doc, going);
+            });
+            clearSelection();
+          },
+          onDeleteBoard: () => setDeletingBoardId(selectedBoardId),
+          onIcon: (icon) => {
+            if (selectedBoardId !== null) {
+              setBoardIcon.mutate({ boardId: selectedBoardId, icon });
+            }
+          },
+          onIconColor: (iconColor) => {
+            if (selectedBoardId !== null) {
+              setBoardIcon.mutate({ boardId: selectedBoardId, iconColor });
+            }
+          },
+          onLabel: () => {
+            if (!held.has(selectedElement.id)) setEditingElementId(selectedElement.id);
+          },
+          onComment:
+            commentRights.canComment && selectedElement.type !== 'arrow'
+              ? () => setCommentingElementId(selectedElement.id)
+              : undefined,
+          onLock: (id, locked) => lockElements([id], locked),
+          onLower: (id) => {
+            if (!held.has(id)) lowerElement(doc, id);
+          },
+          onPickIcon: setIconPickerElementId,
+          onRaise: (id) => {
+            if (!held.has(id)) raiseElement(doc, id);
+          },
+          onRename: (title) => {
+            if (selectedBoardId !== null) renameBoard.mutate({ boardId: selectedBoardId, title });
+          },
+          onVariant: (id, variant) => {
+            if (held.has(id)) return;
+            setConvertingNoteId(id);
+            setElementData(doc, id, { variant });
+          },
+          isPickingIcon: iconPickerElementId === selectedElement.id,
+        };
+  const groupActions: GroupActions | null =
+    groupBox === null || readOnly
+      ? null
+      : {
+          count: selection.length,
+          lockedCount: lockedChosen.length,
+          onAlign: (how) => arrange(alignedTo(movable, how)),
+          onDelete: removeSelection,
+          onDistribute: (along) => arrange(distributedAlong(movable, along)),
+          onLock: () =>
+            lockElements(
+              elements
+                .filter((element) => canTouch(element) && selection.includes(element.id))
+                .map((element) => element.id),
+              true,
+            ),
+          onLower: lowerSelection,
+          onRaise: raiseSelection,
+          onUnlock: () =>
+            lockElements(
+              lockedChosen.map((element) => element.id),
+              false,
+            ),
+        };
+  const chosenCard =
+    cardActions !== null ? (
+      <CardFoot {...cardActions} key={cardActions.element.id} />
+    ) : groupActions !== null ? (
+      <GroupFoot {...groupActions} />
+    ) : undefined;
+  const commentableElement =
+    readOnly &&
+    versionPreview === null &&
+    commentRights.canComment &&
+    selectedElement !== null &&
+    selectedElement.type !== 'arrow' &&
+    commentingElementId !== selectedElement.id
+      ? selectedElement
+      : null;
+  const changeView = readOnly
+    ? undefined
+    : (patch: Partial<BoardViewSettings>) => {
+        if (doc !== null) setViewSettings(doc, patch);
+      };
+  const fitBoard = () => zoomToFit(boundsOf(elements));
+  const minimap = (
+    <Presence present={isMinimapShown}>
+      {isMinimapShown && (
+        <Minimap
+          elements={elements}
+          onCentre={centreOn}
+          onPanBy={panBy}
+          surface={surface}
+          viewport={viewport}
+        />
+      )}
+    </Presence>
+  );
 
   return (
     <MentionDirectoryProvider value={mentionDirectory} workspaceId={workspaceId}>
@@ -2413,32 +2633,8 @@ export const BoardCanvasScreen = () => {
           {groupBox !== null && (
             <>
               <GroupOutline box={groupBox} viewport={viewport} />
-              {!readOnly && (
-                <GroupToolbar
-                  box={groupBox}
-                  count={selection.length}
-                  lockedCount={lockedChosen.length}
-                  onAlign={(how) => arrange(alignedTo(movable, how))}
-                  onDelete={removeSelection}
-                  onDistribute={(along) => arrange(distributedAlong(movable, along))}
-                  onLock={() =>
-                    lockElements(
-                      elements
-                        .filter((element) => canTouch(element) && selection.includes(element.id))
-                        .map((element) => element.id),
-                      true,
-                    )
-                  }
-                  onLower={lowerSelection}
-                  onRaise={raiseSelection}
-                  onUnlock={() =>
-                    lockElements(
-                      lockedChosen.map((element) => element.id),
-                      false,
-                    )
-                  }
-                  viewport={viewport}
-                />
+              {!isPhone && groupActions !== null && (
+                <GroupToolbar {...groupActions} box={groupBox} viewport={viewport} />
               )}
             </>
           )}
@@ -2471,130 +2667,19 @@ export const BoardCanvasScreen = () => {
             />
           )}
 
-          <Presence
-            present={
-              doc !== null && selectedElement !== null && !selectedInAnotherHand && !readOnly
-            }
-          >
-            {doc !== null && selectedElement !== null && !selectedInAnotherHand && !readOnly && (
-              <SelectionToolbar
-                arrow={readArrow(selectedElement)}
-                isBoardGone={isSelectedBoardGone}
-                boardFace={
-                  selectedBoardId === null ? null : (boardFaces?.get(selectedBoardId) ?? null)
-                }
-                boardTitle={
-                  selectedBoardId === null ? null : (boardTitles?.get(selectedBoardId) ?? null)
-                }
-                element={selectedElement}
-                // Writes check held at the press: the toolbar lingers after another hand takes the card.
-                onArrowStyle={(id, patch) => {
-                  if (!held.has(id)) restyleArrow(doc, id, patch);
-                }}
-                onExtract={
-                  selectedElement.type === 'image' && elementAssetId(selectedElement) !== null
-                    ? () => void extractColors(selectedElement)
-                    : undefined
-                }
-                onExport={
-                  selectedElement.type === 'frame'
-                    ? (format) => exportFrame(selectedElement, format)
-                    : undefined
-                }
-                onTemplate={
-                  selectedElement.type === 'frame' && canEdit
-                    ? () => keepAsTemplate.current(selectedElement)
-                    : undefined
-                }
-                tags={
-                  selectedElement.type === 'arrow'
-                    ? null
-                    : selectedElement.type === 'container'
-                      ? isSelectedBoardGone || selectedBoardId === null
-                        ? null
-                        : (boards.data?.find((entry) => entry.id === selectedBoardId)?.tags ?? [])
-                      : selectedElement.tags
-                }
-                tagSuggestions={workspaceTags.data ?? []}
-                onTags={(tags) => {
-                  if (selectedElement.type === 'container') {
-                    if (selectedBoardId !== null) {
-                      setBoardTags.mutate({ boardId: selectedBoardId, tags });
-                    }
-                    return;
-                  }
-                  if (held.has(selectedElement.id)) return;
-                  endStep();
-                  updateElement(doc, selectedElement.id, { tags });
-                }}
-                onSwatch={(id, colors) => {
-                  const swatch = elements.find((element) => element.id === id);
-                  if (swatch !== undefined && !held.has(id)) setSwatchColors(doc, swatch, colors);
-                }}
-                onColor={(id, hex) => {
-                  if (!held.has(id)) setElementData(doc, id, { color: hex });
-                }}
-                onDelete={(id) => {
-                  if (held.has(id)) return;
-                  doc.transact(() => {
-                    for (const going of removalFor([id])) removeElement(doc, going);
-                  });
-                  clearSelection();
-                }}
-                onDeleteBoard={() => setDeletingBoardId(selectedBoardId)}
-                onIcon={(icon) => {
-                  if (selectedBoardId !== null) {
-                    setBoardIcon.mutate({ boardId: selectedBoardId, icon });
-                  }
-                }}
-                onIconColor={(iconColor) => {
-                  if (selectedBoardId !== null) {
-                    setBoardIcon.mutate({ boardId: selectedBoardId, iconColor });
-                  }
-                }}
-                onLabel={() => {
-                  if (!held.has(selectedElement.id)) setEditingElementId(selectedElement.id);
-                }}
-                onComment={
-                  commentRights.canComment && selectedElement.type !== 'arrow'
-                    ? () => setCommentingElementId(selectedElement.id)
-                    : undefined
-                }
-                onLock={(id, locked) => lockElements([id], locked)}
-                onLower={(id) => {
-                  if (!held.has(id)) lowerElement(doc, id);
-                }}
-                onPickIcon={setIconPickerElementId}
-                onRaise={(id) => {
-                  if (!held.has(id)) raiseElement(doc, id);
-                }}
-                onRename={(title) => {
-                  if (selectedBoardId !== null)
-                    renameBoard.mutate({ boardId: selectedBoardId, title });
-                }}
-                onVariant={(id, variant) => {
-                  if (held.has(id)) return;
-                  setConvertingNoteId(id);
-                  setElementData(doc, id, { variant });
-                }}
-                isPickingIcon={iconPickerElementId === selectedElement.id}
-                viewport={viewport}
-              />
+          <Presence present={!isPhone && cardActions !== null}>
+            {!isPhone && cardActions !== null && (
+              <SelectionToolbar {...cardActions} viewport={viewport} />
             )}
           </Presence>
 
-          {readOnly &&
-            versionPreview === null &&
-            commentRights.canComment &&
-            selectedElement !== null &&
-            selectedElement.type !== 'arrow' &&
-            commentingElementId !== selectedElement.id && (
-              <CommentToolbar
-                element={selectedElement}
-                onComment={() => setCommentingElementId(selectedElement.id)}
-                viewport={viewport}
-              />
-            )}
+          {!isPhone && commentableElement !== null && (
+            <CommentToolbar
+              element={commentableElement}
+              onComment={() => setCommentingElementId(commentableElement.id)}
+              viewport={viewport}
+            />
+          )}
 
           <Presence present={commentingElement !== null}>
             {commentingElement !== null && (
@@ -2666,27 +2751,11 @@ export const BoardCanvasScreen = () => {
           )}
 
           {!readOnly && (
-            <Toolbar
-              arrowStyle={arrowStyle}
-              board={boardDrag.handlers}
-              canRedo={canRedo}
-              canUndo={canUndo}
-              ink={toolInk}
-              onArrowStyle={(patch) => setArrowStyle((current) => ({ ...current, ...patch }))}
-              file={fileDrag.handlers}
-              frame={frameDrag.handlers}
-              image={imageDrag.handlers}
-              swatch={swatchDrag.handlers}
-              link={linkDrag.handlers}
-              note={noteDrag.handlers}
-              onColor={(hex) => {
-                if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], color: hex } });
-              }}
+            <ArrivalInputs
+              filePicker={filePicker}
+              imagePicker={imagePicker}
               onImages={(files) =>
-                void placeArrivals(
-                  files.map(arrivalByType).filter((arrival) => arrival.as !== 'file'),
-                  takeLanding('image'),
-                )
+                void placeArrivals(files.map(pictureArrival), takeLanding('image'))
               }
               onFiles={(files) =>
                 void placeArrivals(
@@ -2694,28 +2763,11 @@ export const BoardCanvasScreen = () => {
                   takeLanding('file'),
                 )
               }
-              onRedo={redo}
-              onSize={(size) => {
-                if (inkKey !== null) setInk({ ...ink, [inkKey]: { ...ink[inkKey], size } });
-              }}
-              onStampPad={(pad) => {
-                setStampPad(pad);
-                saveStampPad(pad);
-              }}
-              filePicker={filePicker}
-              imagePicker={imagePicker}
-              onTool={chooseTool}
-              onUndo={undo}
-              stampDrag={stampDrag.handlers}
-              stampPad={stampPad}
-              stampPanel={stampPanel}
-              onStamp={(held) => placeStamp(held, null)}
-              tool={tool}
-              pendingUploadCount={upload.pendingCount}
             />
           )}
 
-          {readOnly && <ReaderTray onTool={chooseTool} tool={tool} />}
+          {!isPhone && !readOnly && <Toolbar {...toolbarProps} bar={toolbar} />}
+          {!isPhone && readOnly && <ReaderTray onTool={chooseTool} tool={tool} />}
 
           {versionPreview === null ? (
             <FollowStrip boardId={boardId} workspaceId={workspaceId} />
@@ -2754,53 +2806,60 @@ export const BoardCanvasScreen = () => {
             )}
           </Presence>
 
-          <div
-            className="absolute bottom-24 right-6 flex flex-col items-end gap-2 min-[1420px]:bottom-6"
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <Presence present={isMinimapShown}>
-              {isMinimapShown && (
-                <Minimap
-                  elements={elements}
-                  onCentre={centreOn}
-                  onPanBy={panBy}
-                  surface={surface}
-                  viewport={viewport}
-                />
+          {isPhone ? (
+            <PhoneFoot>
+              <div className="self-end">{minimap}</div>
+              {readOnly ? (
+                <PhoneReaderTools onFit={fitBoard} onTool={chooseTool} tool={tool}>
+                  {commentableElement !== null && (
+                    <CommentFoot onComment={() => setCommentingElementId(commentableElement.id)} />
+                  )}
+                </PhoneReaderTools>
+              ) : (
+                <PhoneTools {...toolbarProps} chosenCard={chosenCard} onFit={fitBoard} />
               )}
-            </Presence>
-            <ZoomControls
-              isMinimapShown={isMinimapShown}
-              onFit={() => zoomToFit(boundsOf(elements))}
-              onMinimap={toggleMinimap}
-              onIn={() => zoomBy(1.25)}
-              onOut={() => zoomBy(1 / 1.25)}
-              onReset={() => zoomTo(1)}
-              onView={
-                readOnly
-                  ? undefined
-                  : (patch) => {
-                      if (doc !== null) setViewSettings(doc, patch);
-                    }
-              }
-              scale={viewport.scale}
-              view={view}
-            />
-          </div>
+            </PhoneFoot>
+          ) : (
+            <div
+              className="absolute bottom-24 right-6 flex flex-col items-end gap-2 min-[1420px]:bottom-6"
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              {minimap}
+              <ZoomControls
+                isMinimapShown={isMinimapShown}
+                onFit={fitBoard}
+                onMinimap={toggleMinimap}
+                onIn={() => zoomBy(ZOOM_STEP)}
+                onOut={() => zoomBy(1 / ZOOM_STEP)}
+                onReset={() => zoomTo(1)}
+                onView={changeView}
+                scale={viewport.scale}
+                view={view}
+              />
+            </div>
+          )}
         </div>
 
-        {(
-          [
-            ['note', noteDrag],
-            ['board', boardDrag],
-            ['link', linkDrag],
-            ['frame', frameDrag],
-            ['image', imageDrag],
-            ['file', fileDrag],
-            ['swatch', swatchDrag],
-          ] as const
-        ).map(
-          ([kind, { point }]) =>
+        {isPhone && (
+          <BoardMenu
+            boardId={boardId}
+            isMinimapShown={isMinimapShown}
+            onMinimap={toggleMinimap}
+            onView={changeView}
+            onZoomIn={() => zoomBy(ZOOM_STEP)}
+            onZoomOut={() => zoomBy(1 / ZOOM_STEP)}
+            onZoomReset={() => zoomTo(1)}
+            scale={viewport.scale}
+            title={isRootBoard ? (workspace?.name ?? '') : (path.data?.at(-1)?.title ?? '')}
+            view={view}
+            workspaceId={workspaceId}
+            workspaceName={isRootBoard ? null : (workspace?.name ?? null)}
+          />
+        )}
+
+        {(Object.keys(placements) as PlacedCard[]).map((kind) => {
+          const { point } = placements[kind];
+          return (
             point !== null && (
               <PlacementGhost
                 key={kind}
@@ -2809,8 +2868,9 @@ export const BoardCanvasScreen = () => {
                 point={point}
                 scale={viewport.scale}
               />
-            ),
-        )}
+            )
+          );
+        })}
         {stampDrag.point !== null && (
           <StampGhost
             isOverCanvas={canStampLand(stampDrag.point)}
@@ -2940,209 +3000,39 @@ const ReaderTray = ({ tool, onTool }: { tool: CanvasTool; onTool: (tool: CanvasT
   </div>
 );
 
-const Toolbar = ({
-  note,
-  board,
-  link,
-  frame,
-  image,
-  file,
-  canUndo,
-  canRedo,
-  pendingUploadCount,
-  tool,
-  ink,
-  arrowStyle,
-  onUndo,
-  onRedo,
-  onImages,
-  onFiles,
-  onTool,
-  onColor,
-  onSize,
-  onArrowStyle,
-  stampPad,
-  stampPanel,
-  stampDrag,
-  onStamp,
-  onStampPad,
-  swatch,
+const ArrivalInputs = ({
   imagePicker,
   filePicker,
+  onImages,
+  onFiles,
 }: {
-  note: PlacementHandlers;
-  board: PlacementHandlers;
-  link: PlacementHandlers;
-  frame: PlacementHandlers;
-  image: PlacementHandlers;
-  file: PlacementHandlers;
-  swatch: PlacementHandlers;
-  canUndo: boolean;
-  canRedo: boolean;
-  pendingUploadCount: number;
-  tool: CanvasTool;
-  ink: { color: string; size: number };
-  arrowStyle: ArrowStyle;
-  onUndo: () => void;
-  onRedo: () => void;
-  onImages: (files: File[]) => void;
-  onFiles: (files: File[]) => void;
-  onTool: (tool: CanvasTool) => void;
-  onColor: (hex: string) => void;
-  onSize: (size: number) => void;
-  onArrowStyle: (patch: Partial<ArrowStyle>) => void;
-  stampPad: StampPad;
-  stampPanel: RefObject<HTMLDivElement | null>;
-  stampDrag: PlacementHandlers;
-  onStamp: (held: StampPad['held']) => void;
-  onStampPad: (pad: StampPad) => void;
   imagePicker: RefObject<HTMLInputElement | null>;
   filePicker: RefObject<HTMLInputElement | null>;
-}) => {
-  const { t } = useTranslation();
-
-  return (
-    <div
-      className="pointer-events-none absolute inset-x-0 bottom-6 flex flex-col items-center gap-2 px-6"
-      onPointerDown={(event) => event.stopPropagation()}
-    >
-      <ToolSettings
-        color={ink.color}
-        onColor={onColor}
-        onSize={onSize}
-        onTool={onTool}
-        size={ink.size}
-        tool={tool}
-      />
-
-      {tool === 'sticker' && (
-        <StickerSettings
-          drag={stampDrag}
-          onPad={onStampPad}
-          onPlace={onStamp}
-          pad={stampPad}
-          ref={stampPanel}
-        />
-      )}
-
-      {tool === 'arrow' && (
-        <div className="pointer-events-auto rounded-panel bg-surface p-1.5 shadow-floating">
-          <ArrowSettings onChange={onArrowStyle} style={arrowStyle} />
-        </div>
-      )}
-
-      <div
-        className={cn(
-          'pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-panel',
-          'bg-surface p-1.5 shadow-floating',
-        )}
-      >
-        <Tile
-          {...note}
-          className="cursor-grab active:cursor-grabbing"
-          glyph={PLACE_GLYPH.note}
-          label={t('tile.note')}
-          name={t(PLACE_NAME.note)}
-          shortcut={PLACE_KEYS.note}
-        />
-        <Tile
-          {...board}
-          className="cursor-grab active:cursor-grabbing"
-          glyph={PLACE_GLYPH.board}
-          label={t('tile.board')}
-          name={t(PLACE_NAME.board)}
-          shortcut={PLACE_KEYS.board}
-        />
-        <Tile
-          {...link}
-          className="cursor-grab active:cursor-grabbing"
-          glyph={PLACE_GLYPH.link}
-          label={t('tile.link')}
-          name={t(PLACE_NAME.link)}
-          shortcut={PLACE_KEYS.link}
-        />
-        <Tile
-          {...frame}
-          className="cursor-grab active:cursor-grabbing"
-          glyph={PLACE_GLYPH.frame}
-          label={t('tile.frame')}
-          name={t(PLACE_NAME.frame)}
-          shortcut={PLACE_KEYS.frame}
-        />
-
-        <Tile
-          {...image}
-          className="cursor-grab active:cursor-grabbing"
-          disabled={pendingUploadCount > 0}
-          glyph={PLACE_GLYPH.image}
-          hint={
-            pendingUploadCount > 0 ? t('board.uploading', { count: pendingUploadCount }) : undefined
-          }
-          label={t('tile.image')}
-          name={t(PLACE_NAME.image)}
-          shortcut={PLACE_KEYS.image}
-        />
-        <input
-          accept={`${IMAGE_ACCEPT},video/*`}
-          className="hidden"
-          multiple
-          onChange={(event) => {
-            onImages(Array.from(event.target.files ?? []));
-            // Cleared, or choosing the same file again fires no change event.
-            event.target.value = '';
-          }}
-          ref={imagePicker}
-          type="file"
-        />
-        <Tile
-          {...file}
-          className="cursor-grab active:cursor-grabbing"
-          disabled={pendingUploadCount > 0}
-          glyph={PLACE_GLYPH.file}
-          label={t('tile.file')}
-          name={t(PLACE_NAME.file)}
-          shortcut={PLACE_KEYS.file}
-        />
-        <input
-          className="hidden"
-          multiple
-          onChange={(event) => {
-            onFiles(Array.from(event.target.files ?? []));
-            event.target.value = '';
-          }}
-          ref={filePicker}
-          type="file"
-        />
-        <Tile
-          {...swatch}
-          className="cursor-grab active:cursor-grabbing"
-          glyph={PLACE_GLYPH.swatch}
-          label={t('tile.swatch')}
-          name={t(PLACE_NAME.swatch)}
-          shortcut={PLACE_KEYS.swatch}
-        />
-
-        <span aria-hidden className="mx-1.5 size-1 shrink-0 rounded-full bg-border-strong" />
-
-        <CanvasTools onTool={onTool} tool={tool} />
-
-        <span aria-hidden className="mx-1.5 size-1 shrink-0 rounded-full bg-border-strong" />
-
-        <Tile
-          disabled={!canUndo}
-          glyph={HISTORY_GLYPH.undo}
-          hint={t('tile.shortcut', { name: t('canvas.undo'), key: keysText(KEYS.undo, isApple()) })}
-          label={t('canvas.undo')}
-          onClick={onUndo}
-        />
-        <Tile
-          disabled={!canRedo}
-          glyph={HISTORY_GLYPH.redo}
-          hint={t('tile.shortcut', { name: t('canvas.redo'), key: keysText(KEYS.redo, isApple()) })}
-          label={t('canvas.redo')}
-          onClick={onRedo}
-        />
-      </div>
-    </div>
-  );
-};
+  onImages: (files: File[]) => void;
+  onFiles: (files: File[]) => void;
+}) => (
+  <>
+    <input
+      accept={`${IMAGE_ACCEPT},video/*`}
+      className="hidden"
+      multiple
+      onChange={(event) => {
+        onImages(Array.from(event.target.files ?? []));
+        // Cleared, or choosing the same file again fires no change event.
+        event.target.value = '';
+      }}
+      ref={imagePicker}
+      type="file"
+    />
+    <input
+      className="hidden"
+      multiple
+      onChange={(event) => {
+        onFiles(Array.from(event.target.files ?? []));
+        event.target.value = '';
+      }}
+      ref={filePicker}
+      type="file"
+    />
+  </>
+);

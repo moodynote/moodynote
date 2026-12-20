@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { CustomSwatch } from './custom-swatch';
 import { ICON_GROUP_KEYS, groupOf, type IconGroupKey } from './icon-groups';
 import { loadIcons, toSearchable, type IconComponent } from './icon-set';
+import { SwatchDot } from './swatch-dot';
 
 const ICON_TINTS = INK_PALETTE.filter((entry) => entry.name !== 'paper');
 
@@ -355,34 +356,24 @@ export const IconPicker = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2.5">
-        <button
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2.5 max-sm:gap-2.5">
+        <SwatchDot
           aria-label={t('icon.defaultColor')}
           aria-pressed={color === null}
-          className={cn(
-            'size-5 rounded-full border transition-transform hover:scale-110',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-            color === null ? 'border-foreground' : 'border-border',
-          )}
           onClick={() => onColor(null)}
+          selected={color === null}
           style={{ background: NO_TINT_BACKGROUND }}
           title={t('icon.defaultColor')}
-          type="button"
         />
         {ICON_TINTS.map((entry) => (
-          <button
+          <SwatchDot
             aria-label={t(`color.${entry.name}`)}
             aria-pressed={entry.hex === color}
-            className={cn(
-              'size-5 rounded-full border transition-transform hover:scale-110',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-              entry.hex === color ? 'border-foreground' : 'border-border',
-            )}
             key={entry.name}
             onClick={() => onColor(entry.hex)}
+            selected={entry.hex === color}
             style={{ background: inkColor(entry.hex) }}
             title={t(`color.${entry.name}`)}
-            type="button"
           />
         ))}
         <CustomSwatch

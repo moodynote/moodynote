@@ -1,7 +1,7 @@
 import type { InstanceSettingsUpdate } from '@moodynote/shared-types';
 import { TextField } from '@moodynote/ui';
 import type { TFunction } from 'i18next';
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldErrors } from '../../lib/error-message';
 import { useRequiredFields } from '../../lib/use-required-fields';
@@ -26,6 +26,7 @@ export const NumberSetting = ({
   about,
   unit,
   saved,
+  defaultValue,
   min,
   max,
   errorField,
@@ -35,6 +36,7 @@ export const NumberSetting = ({
   about?: string | undefined;
   unit: string;
   saved: number;
+  defaultValue: number;
   min: number;
   max?: number | undefined;
   errorField: string;
@@ -72,6 +74,13 @@ export const NumberSetting = ({
     update.reset();
   };
 
+  const fillDefault = (event: MouseEvent<HTMLButtonElement>) => {
+    const isKeyboardPress = event.currentTarget.matches(':focus-visible');
+    setValue(String(defaultValue));
+    // The button goes with the press. A tap keeps the field closed, or a phone opens its keyboard.
+    if (isKeyboardPress) requiredFields.formRef.current?.querySelector('input')?.focus();
+  };
+
   return (
     <Setting about={about} labelsField name={name}>
       {(id) => (
@@ -101,6 +110,19 @@ export const NumberSetting = ({
             />
             <RowSave changed={typed === '' || number !== saved} pending={update.isPending} />
           </form>
+          <p className="mt-1.5 flex items-center gap-2.5 px-1 text-sm text-foreground-muted max-sm:min-h-10">
+            {t('admin.default', { value: defaultValue, unit })}
+            {(typed === '' || number !== defaultValue) && (
+              <button
+                aria-label={t('admin.resetSetting', { name })}
+                className="rounded-item text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:px-2 max-sm:py-2.5"
+                onClick={fillDefault}
+                type="button"
+              >
+                {t('admin.reset')}
+              </button>
+            )}
+          </p>
           <RowFailure error={update.error} fields={fields} />
         </>
       )}

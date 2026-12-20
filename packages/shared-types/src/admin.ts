@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { MAX_FILE_BYTES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from './asset.js';
+import { DEFAULT_AUDIT_RETENTION_DAYS } from './audit.js';
 import { emailSchema, passwordSchema } from './auth.js';
 import { isoDateTimeSchema, userIdSchema } from './primitives.js';
 import { globalRoleSchema } from './roles.js';
@@ -65,6 +67,13 @@ export const uploadLimitsSchema = z.object({
 });
 export type UploadLimits = z.infer<typeof uploadLimitsSchema>;
 
+export const DEFAULT_UPLOAD_LIMITS: UploadLimits = {
+  imageBytes: 20 * 1024 * 1024,
+  videoBytes: MAX_VIDEO_BYTES,
+  fileBytes: MAX_FILE_BYTES,
+  workspaceQuotaBytes: null,
+};
+
 export const historySettingsSchema = z.object({
   restMinutes: z.number().int().min(1).max(60),
   busyMinutes: z.number().int().min(5).max(240),
@@ -79,6 +88,8 @@ export const DEFAULT_HISTORY_SETTINGS: HistorySettings = {
   keepAllHours: 24,
   keepDailyDays: 30,
 };
+
+export const DEFAULT_RETENTION_GRACE_PERIOD_DAYS = 30;
 
 export const SETUP_STEPS = ['access', 'email', 'workspace', 'you'] as const;
 export const setupStepSchema = z.enum(SETUP_STEPS);
@@ -103,7 +114,7 @@ export const instanceSettingsSchema = z.object({
   uploadLimits: uploadLimitsSchema,
   retentionGracePeriodDays: z.number().int().min(1).max(365),
   history: historySettingsSchema.default(DEFAULT_HISTORY_SETTINGS),
-  auditRetentionDays: z.number().int().min(30).max(365).default(90),
+  auditRetentionDays: z.number().int().min(30).max(365).default(DEFAULT_AUDIT_RETENTION_DAYS),
   telemetryEnabled: z.boolean(),
   // Null once the first run is over.
   setupStep: setupStepSchema.nullable().default(null),
@@ -117,7 +128,9 @@ export const instanceSettingsUpdateSchema = z
   .object({
     instanceName: z.string().min(1).max(80),
     registrationEnabled: z.boolean(),
-    uploadLimits: uploadLimitsSchema,
+    uploadLimits: uploadLimitsSchema.extend({
+      imageBytes: z.number().int().positive().max(MAX_IMAGE_BYTES),
+    }),
     retentionGracePeriodDays: z.number().int().min(1).max(365),
     history: historySettingsSchema,
     auditRetentionDays: z.number().int().min(30).max(365),

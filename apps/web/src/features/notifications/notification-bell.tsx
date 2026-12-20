@@ -50,7 +50,7 @@ export const NotificationBell = () => {
                 ? t('notification.bell')
                 : t('notification.bellUnread', { count: unreadCount })
             }
-            className="relative size-9 justify-center px-0 text-foreground-muted hover:text-foreground"
+            className="relative size-9 justify-center px-0 text-foreground-muted hover:text-foreground max-sm:size-11 max-sm:rounded-control max-sm:[&_svg]:size-6"
             data-unread={unreadCount}
           >
             <BellGlyph />

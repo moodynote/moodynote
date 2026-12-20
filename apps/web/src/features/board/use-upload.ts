@@ -1,13 +1,19 @@
 import {
   IMAGE_MIME_TYPES,
+  MAX_FILE_BYTES,
   MAX_IMAGE_BYTES,
+  MAX_VIDEO_BYTES,
   assetSchema,
   type Asset,
   type ImageMimeType,
   type WorkspaceId,
 } from '@moodynote/shared-types';
+import type { TFunction } from 'i18next';
 import { useCallback, useState } from 'react';
-import { apiRequest, apiUploadBytes, apiUploadFile } from '../../lib/api-client';
+import { ApiRequestError, apiRequest, apiUploadBytes, apiUploadFile } from '../../lib/api-client';
+import { errorMessage } from '../../lib/error-message';
+import { useAuthCapabilities } from '../auth/use-auth';
+import { formatSize } from './canvas/files';
 
 const ACCEPTED_MIME_TYPES = new Set<string>(IMAGE_MIME_TYPES);
 
@@ -28,10 +34,8 @@ const hasImageExtension = (name: string): boolean =>
   ACCEPTED_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));
 
 // Type or name: on Windows the browser takes the type from the registry, often leaving it empty.
-export const isUploadableImage = (file: File): boolean =>
-  file.size > 0 &&
-  file.size <= MAX_IMAGE_BYTES &&
-  (ACCEPTED_MIME_TYPES.has(file.type) || hasImageExtension(file.name));
+export const isImageFile = (file: File): boolean =>
+  ACCEPTED_MIME_TYPES.has(file.type) || hasImageExtension(file.name);
 
 export const looksLikeImageUrl = (value: string): boolean => {
   try {
@@ -57,112 +61,108 @@ export const readDimensions = (file: File): Promise<{ width: number; height: num
     image.src = url;
   });
 
+export type UploadKind = 'image' | 'video' | 'file';
+
+export const useImageLimitBytes = (): number =>
+  useAuthCapabilities().data?.imageLimitBytes ?? MAX_IMAGE_BYTES;
+
+export const uploadLimitBytes = (kind: UploadKind, file: File, imageLimitBytes: number): number => {
+  if (kind === 'image' || isImageFile(file)) return imageLimitBytes;
+
+  return kind === 'video' ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
+};
+
+const tooLargeMessage = (limitBytes: number, t: TFunction): string =>
+  t('upload.tooLarge', { limit: formatSize(limitBytes).replace('.0 ', ' ') });
+
+/** Why a file is not worth sending, or null when it can go. */
+export const uploadRefusal = (file: File, limitBytes: number, t: TFunction): string | null => {
+  if (file.size === 0) return t('upload.empty');
+  if (file.size > limitBytes) return tooLargeMessage(limitBytes, t);
+
+  return null;
+};
+
+export const uploadFailure = (error: unknown, t: TFunction): string => {
+  if (!(error instanceof ApiRequestError)) return t('upload.failed');
+
+  const limitBytes = error.details?.limitBytes;
+  const isOverLimit = error.code === 'UPLOAD_TOO_LARGE' && typeof limitBytes === 'number';
+  if (isOverLimit && limitBytes > 0) return tooLargeMessage(limitBytes, t);
+
+  return errorMessage(error, t);
+};
+
 export type UploadState = {
   pendingCount: number;
-  error: unknown;
-  sendImage: (workspaceId: WorkspaceId, file: File) => Promise<Asset | null>;
-  sendFile: (workspaceId: WorkspaceId, file: File) => Promise<Asset | null>;
-  sendVideo: (workspaceId: WorkspaceId, file: File) => Promise<Asset | null>;
+  sendImage: (workspaceId: WorkspaceId, file: File) => Promise<Asset>;
+  sendFile: (workspaceId: WorkspaceId, file: File) => Promise<Asset>;
+  sendVideo: (workspaceId: WorkspaceId, file: File) => Promise<Asset>;
   sendUrl: (workspaceId: WorkspaceId, url: string) => Promise<Asset | null>;
 };
 
 export const useUpload = (): UploadState => {
   const [pendingCount, setPending] = useState(0);
-  const [error, setError] = useState<unknown>(null);
+
+  const countPending = useCallback(async (send: () => Promise<Asset>): Promise<Asset> => {
+    setPending((count) => count + 1);
+    try {
+      return await send();
+    } finally {
+      setPending((count) => Math.max(0, count - 1));
+    }
+  }, []);
 
   const sendImage = useCallback(
-    async (workspaceId: WorkspaceId, file: File): Promise<Asset | null> => {
-      if (!isUploadableImage(file)) return null;
-
-      setPending((count) => count + 1);
-
-      try {
+    (workspaceId: WorkspaceId, file: File) =>
+      countPending(async () => {
         const bytes = await file.arrayBuffer();
         const query = new URLSearchParams({ workspaceId, filename: file.name });
 
-        const asset = await apiUploadBytes(
-          `/assets?${query.toString()}`,
-          new Uint8Array(bytes),
-          assetSchema,
-        );
-        setError(null);
-        return asset;
-      } catch (cause: unknown) {
-        setError(cause);
-        return null;
-      } finally {
-        setPending((count) => Math.max(0, count - 1));
-      }
-    },
-    [],
+        return apiUploadBytes(`/assets?${query.toString()}`, new Uint8Array(bytes), assetSchema);
+      }),
+    [countPending],
   );
 
   const sendFile = useCallback(
-    async (workspaceId: WorkspaceId, file: File): Promise<Asset | null> => {
-      setPending((count) => count + 1);
-
-      try {
+    (workspaceId: WorkspaceId, file: File) =>
+      countPending(async () => {
         const bytes = await file.arrayBuffer();
         const query = new URLSearchParams({ workspaceId, filename: file.name.slice(0, 255) });
-        const asset = await apiUploadBytes(
+
+        return apiUploadBytes(
           `/assets/files?${query.toString()}`,
           new Uint8Array(bytes),
           assetSchema,
         );
-        setError(null);
-        return asset;
-      } catch (cause: unknown) {
-        setError(cause);
-        return null;
-      } finally {
-        setPending((count) => Math.max(0, count - 1));
-      }
-    },
-    [],
-  );
-
-  const sendUrl = useCallback(
-    async (workspaceId: WorkspaceId, url: string): Promise<Asset | null> => {
-      setPending((count) => count + 1);
-
-      try {
-        const asset = await apiRequest('/assets/from-url', {
-          method: 'POST',
-          body: { workspaceId, url },
-          schema: assetSchema,
-        });
-        setError(null);
-        return asset;
-      } catch (cause: unknown) {
-        setError(cause);
-        return null;
-      } finally {
-        setPending((count) => Math.max(0, count - 1));
-      }
-    },
-    [],
+      }),
+    [countPending],
   );
 
   const sendVideo = useCallback(
-    async (workspaceId: WorkspaceId, file: File): Promise<Asset | null> => {
-      setPending((count) => count + 1);
-      try {
+    (workspaceId: WorkspaceId, file: File) =>
+      countPending(() => {
         const query = new URLSearchParams({
           workspaceId,
           filename: (file.name === '' ? 'video' : file.name).slice(0, 255),
         });
-        const asset = await apiUploadFile(`/assets/videos?${query.toString()}`, file, assetSchema);
-        setError(null);
-        return asset;
-      } catch (cause: unknown) {
-        setError(cause);
-        return null;
-      } finally {
-        setPending((count) => Math.max(0, count - 1));
-      }
-    },
-    [],
+
+        return apiUploadFile(`/assets/videos?${query.toString()}`, file, assetSchema);
+      }),
+    [countPending],
   );
 
-  return { pendingCount, error, sendImage, sendFile, sendVideo, sendUrl };
+  const sendUrl = useCallback(
+    (workspaceId: WorkspaceId, url: string) =>
+      countPending(() =>
+        apiRequest('/assets/from-url', {
+          method: 'POST',
+          body: { workspaceId, url },
+          schema: assetSchema,
+        }),
+      ).catch(() => null),
+    [countPending],
+  );
+
+  return { pendingCount, sendImage, sendFile, sendVideo, sendUrl };
 };
